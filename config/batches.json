@@ -1,0 +1,16 @@
+{
+  "batches": [
+    {
+      "name": "sm50and51",
+      "transactions": [
+        "SM50",
+        "SM51"
+      ],
+      "schedule_times": [
+        "08:00",
+        "08:05"
+      ],
+      "enabled": true
+    }
+  ]
+}

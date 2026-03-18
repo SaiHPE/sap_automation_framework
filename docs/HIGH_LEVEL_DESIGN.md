@@ -62,7 +62,7 @@ The SAP Automation Framework is a Windows desktop application that automates SAP
 
 | Component | Responsibility |
 |-----------|----------------|
-| `sap_utils.py` | Read SAP Logon connections, find sapshcut.exe |
+| `sap_utils.py` | Read SAP Logon connections and resolve connection identities |
 | `screenshot.py` | Capture SAP GUI window screenshots |
 | `session.py` | SAP session utilities |
 
@@ -110,14 +110,15 @@ The SAP Automation Framework is a Windows desktop application that automates SAP
 - Desktop-native feel with minimal dependencies
 - Built-in support for async operations
 
-### 4.2 SAP Integration: win32com + sapshcut.exe
+### 4.2 SAP Integration: win32com + SAP GUI Scripting OpenConnection
 
-**Decision**: Use Windows COM API with SAP shortcut launcher
+**Decision**: Use Windows COM API with SAP GUI Scripting `OpenConnection`
 
 **Rationale**:
 - Direct SAP GUI Scripting access
 - No third-party SAP libraries required
-- Automatic login via sapshcut.exe command line
+- Open SAP Logon entries by their configured description
+- Detect connection failures synchronously from the scripting API
 - Full control over SAP sessions
 
 ### 4.3 State Management: Centralized AppState
@@ -159,7 +160,7 @@ The SAP Automation Framework is a Windows desktop application that automates SAP
 ```
 Application  →  win32com.client  →  SAPGUI.exe  →  SAP Server
      │
-     └── sapshcut.exe -system=SID -user=USER -pw=PASS
+     └── GuiApplication.OpenConnection("<SAP Logon entry>", True)
 ```
 
 **Prerequisites**:

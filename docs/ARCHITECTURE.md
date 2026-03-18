@@ -72,7 +72,7 @@ The SAP Automation Framework is a desktop application built with Python and Flet
 │                      EXTERNAL SYSTEMS                            │
 │  ┌─────────────────────┐  ┌─────────────────────────────────┐   │
 │  │      SAP GUI        │  │         SMTP Server             │   │
-│  │  (via sapshcut.exe) │  │    (Email notifications)        │   │
+│  │ (via COM scripting) │  │    (Email notifications)        │   │
 │  └─────────────────────┘  └─────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -84,7 +84,7 @@ The SAP Automation Framework is a desktop application built with Python and Flet
 | Layer | Technology | Purpose |
 |-------|------------|---------|
 | GUI Framework | Flet 0.80+ | Desktop UI with Flutter backend |
-| SAP Integration | win32com, sapshcut.exe | SAP GUI Scripting API |
+| SAP Integration | win32com | SAP GUI Scripting API |
 | Data Processing | pandas | DataFrame manipulation |
 | PDF Generation | ReportLab | PDF reports with tables/images |
 | Scheduling | APScheduler | Background job scheduling |

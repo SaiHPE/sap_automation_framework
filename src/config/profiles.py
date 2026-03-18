@@ -14,7 +14,7 @@ class Profile:
     """SAP connection profile."""
     
     name: str
-    system: str  # SID from SAP Logon
+    system: str  # SAP Logon connection id, UUID, name, or SID
     client: str = "100"
     user: str = ""
     password: str = ""  # TODO: Use keyring for secure storage

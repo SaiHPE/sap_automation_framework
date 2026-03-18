@@ -15,7 +15,7 @@ This document provides detailed design specifications for each component, includ
 @dataclass
 class Profile:
     name: str           # Unique identifier, e.g., "DEV_JSMITH"
-    system: str         # SAP System ID, e.g., "DEV"
+    system: str         # SAP Logon connection id/name, e.g., "HP1 Test Server"
     client: str         # SAP Client, e.g., "100"
     user: str           # SAP Username
     password: str       # Base64 encoded password
@@ -184,18 +184,10 @@ ConnectionView   TransactionView    BatchesView
 ```python
 def get_sap_connections() -> List[dict]:
     """
-    Read SAP Logon connections from Windows Registry.
+    Read SAP Logon connections from SAPUILandscape XML files.
     
     Returns:
-        List of dicts with keys: name, sid, server, system_number
-    """
-
-def get_sapshcut_path() -> Optional[Path]:
-    """
-    Find sapshcut.exe in common installation paths.
-    
-    Returns:
-        Path to sapshcut.exe or None if not found
+        List of dicts with keys: id, name, sid, server, uuid
     """
 ```
 
@@ -344,7 +336,7 @@ APScheduler            scheduler.py           batch_runner
 |------|---------|----------|
 | E001 | "No SAP session available" | Connect to SAP first |
 | E002 | "Could not find SM50 table" | Check SAP screen state |
-| E003 | "sapshcut.exe not found" | Install SAP GUI |
+| E003 | "SAP connection failed" | Check SAP Logon entry and client network/DNS |
 | E004 | "Timeout waiting for SAP login" | Check credentials |
 | E005 | "Email not configured" | Fill SMTP settings |
 | E006 | "Batch not found" | Create batch first |

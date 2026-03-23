@@ -7,6 +7,10 @@ import os
 import subprocess
 import logging
 
+from src.services.history_service import clear_artifact_references
+from src.utils.audit import audit_event
+from src.utils.constants import EXPORTS_EXCEL_DIR, EXPORTS_PDF_DIR, EXPORTS_SCREENSHOTS_DIR
+
 logger = logging.getLogger(__name__)
 
 
@@ -101,12 +105,12 @@ class FilesView(ft.Container):
     def _refresh_files(self):
         """Refresh file list for current folder."""
         folder_map = {
-            "excel": Path("reports/excel"),
-            "screenshots": Path("reports/screenshots"),
-            "pdf": Path("reports/pdf"),
+            "excel": EXPORTS_EXCEL_DIR,
+            "screenshots": EXPORTS_SCREENSHOTS_DIR,
+            "pdf": EXPORTS_PDF_DIR,
         }
         
-        folder = folder_map.get(self.current_folder, Path("reports/excel"))
+        folder = folder_map.get(self.current_folder, EXPORTS_EXCEL_DIR)
         folder.mkdir(parents=True, exist_ok=True)
         
         # Get files sorted by modification time (newest first)
@@ -159,12 +163,26 @@ class FilesView(ft.Container):
         return ft.Container(
             content=ft.Row([
                 ft.Icon(icon, color=color, size=18),
-                ft.Text(file_path.name, size=11, expand=True),
-                ft.Text(size_str, size=10, color=ft.Colors.GREY_400),
-            ], spacing=8),
+                ft.Container(
+                    content=ft.Column(
+                        [
+                            ft.Text(file_path.name, size=11),
+                            ft.Text(size_str, size=10, color=ft.Colors.GREY_400),
+                        ],
+                        spacing=2,
+                    ),
+                    expand=True,
+                    on_click=lambda e, p=file_path: self._open_file(p),
+                ),
+                ft.IconButton(
+                    icon=ft.Icons.DELETE_OUTLINE,
+                    icon_size=16,
+                    tooltip="Delete file",
+                    on_click=lambda e, p=file_path: self._confirm_delete_file(p),
+                ),
+            ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
             padding=ft.Padding(8, 4, 8, 4),
             border_radius=5,
-            on_click=lambda e, p=file_path: self._open_file(p),
             on_hover=lambda e: self._on_hover(e),
         )
     
@@ -184,15 +202,48 @@ class FilesView(ft.Container):
     def _open_current_folder(self, e):
         """Open current folder in explorer."""
         folder_map = {
-            "excel": Path("reports/excel"),
-            "screenshots": Path("reports/screenshots"),
-            "pdf": Path("reports/pdf"),
+            "excel": EXPORTS_EXCEL_DIR,
+            "screenshots": EXPORTS_SCREENSHOTS_DIR,
+            "pdf": EXPORTS_PDF_DIR,
         }
         
-        folder = folder_map.get(self.current_folder, Path("reports"))
+        folder = folder_map.get(self.current_folder, EXPORTS_EXCEL_DIR.parent)
         folder.mkdir(parents=True, exist_ok=True)
         
         try:
             subprocess.Popen(['explorer', str(folder.absolute())])
         except Exception as ex:
             logger.error(f"Failed to open folder: {ex}")
+
+    def _confirm_delete_file(self, file_path: Path):
+        """Confirm and delete a managed export file."""
+        def on_confirm(e):
+            dialog.open = False
+            try:
+                if file_path.exists():
+                    file_path.unlink()
+                clear_artifact_references(file_path)
+                audit_event("artifact_delete", self.current_folder, "success", file_path=str(file_path))
+                self.state.set_status(f"Deleted {file_path.name}", ft.Colors.GREEN_400)
+                self._refresh_files()
+            except Exception as ex:
+                logger.error(f"Failed to delete file: {ex}")
+                audit_event("artifact_delete", self.current_folder, "failure", file_path=str(file_path))
+                self.state.set_status("Cannot delete file", ft.Colors.RED_400)
+            self._page.update()
+
+        def on_cancel(e):
+            dialog.open = False
+            self._page.update()
+
+        dialog = ft.AlertDialog(
+            title=ft.Text("Delete File"),
+            content=ft.Text(f"Delete '{file_path.name}' from managed storage?"),
+            actions=[
+                ft.TextButton("Cancel", on_click=on_cancel),
+                ft.TextButton("Delete", on_click=on_confirm),
+            ],
+        )
+        self._page.overlay.append(dialog)
+        dialog.open = True
+        self._page.update()

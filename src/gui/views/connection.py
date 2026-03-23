@@ -1,278 +1,677 @@
 """
 Connection view - SAP connection management section.
 """
-import flet as ft
-import subprocess
-import time
-from typing import Optional
 import logging
+import threading
+import time
+from typing import Dict, Optional
+
+import flet as ft
+
+from src.config.profiles import Profile, add_or_update_profile, delete_profile, load_profiles
+from src.core.credentials import (
+    AUTH_MODE_MANUAL,
+    AUTH_MODE_SSO,
+    AUTH_MODE_STORED,
+    build_credential_ref,
+    delete_password,
+    get_password,
+    store_password,
+)
+from src.core.sap_utils import (
+    ensure_running_application,
+    find_matching_connection as sap_find_matching_connection,
+    find_matching_session as sap_find_matching_session,
+    get_running_application,
+    wait_for_session_element,
+)
 from src.gui import hpe_colors as hpe
+from src.utils.audit import audit_event
+from src.utils.constants import SAP_CONNECT_TIMEOUT
 
 logger = logging.getLogger(__name__)
 
 
 class ConnectionView(ft.Container):
-    """SAP Connection section with profile management."""
-    
+    """SAP Connection section with secure profile management."""
+
     def __init__(self, app_page: ft.Page, state):
         super().__init__()
         self._page = app_page
         self.state = state
+        self._loaded_profile: Optional[Dict] = None
         self._build()
-    
+
     def _build(self):
         """Build the connection view UI."""
-        
-        # Profile dropdown
         self.profile_dropdown = ft.Dropdown(
             label="Profile",
-            options=[
-                ft.dropdown.Option(key=p['name'], text=p['name']) 
-                for p in self.state.profiles
-            ],
-            width=180,
-            on_select=self._on_profile_select
+            options=[],
+            width=200,
+            on_select=self._on_profile_select,
         )
-        
-        # System dropdown (from SAP Logon)
+
         self.system_dropdown = ft.Dropdown(
             label="SAP System",
             options=[
-                ft.dropdown.Option(key=c['sid'], text=f"{c['name']} ({c['sid']})") 
-                for c in self.state.sap_connections
+                ft.dropdown.Option(key=connection["id"], text=f"{connection['name']} ({connection['sid']})")
+                for connection in self.state.sap_connections
             ],
-            width=220,
-            on_select=self._on_system_select
+            width=260,
+            on_select=self._on_system_select,
         )
-        
-        # Auto-select first connection
+
         if self.state.sap_connections:
-            self.system_dropdown.value = self.state.sap_connections[0]['sid']
-        
-        # Input fields
-        self.client_field = ft.TextField(label="Client", width=80, value="100")
-        self.user_field = ft.TextField(label="Username", width=140, value="")
+            self.system_dropdown.value = self.state.sap_connections[0]["id"]
+
+        self.client_field = ft.TextField(label="Client", width=120, value="100")
+        self.language_field = ft.TextField(label="Language", width=100, value="EN")
+        self.user_field = ft.TextField(label="Username", width=190, value="")
         self.password_field = ft.TextField(
-            label="Password", 
-            password=True, 
-            can_reveal_password=True, 
-            width=140
+            label="Password (session only)",
+            password=True,
+            can_reveal_password=True,
+            width=190,
         )
-        
-        # Buttons - Flet 0.80+ uses content= with Row for icon+text
-        self.connect_btn = ft.ElevatedButton(
-            content=ft.Row([
-                ft.Icon(ft.Icons.LINK, size=18),
-                ft.Text("Connect"),
-            ], spacing=5, tight=True),
-            on_click=self._on_connect_click,
-            style=ft.ButtonStyle(
-                bgcolor=hpe.HPE_GREEN,
-                color=hpe.WHITE
-            )
+
+        self.auth_mode_dropdown = ft.Dropdown(
+            label="Auth Mode",
+            options=self._auth_mode_options(),
+            width=180,
+            value=AUTH_MODE_MANUAL,
+            on_select=self._on_auth_mode_change,
         )
-        
+
         self.save_profile_btn = ft.IconButton(
             icon=ft.Icons.SAVE,
             tooltip="Save Profile",
-            on_click=self._on_save_profile
+            on_click=self._on_save_profile,
         )
-        
-        # Connection indicator
+        self.delete_profile_btn = ft.IconButton(
+            icon=ft.Icons.DELETE,
+            tooltip="Delete Profile",
+            on_click=self._on_delete_profile,
+            visible=False,
+        )
+
+        self.connect_btn = ft.ElevatedButton(
+            content=ft.Row(
+                [ft.Icon(ft.Icons.LINK, size=18), ft.Text("Connect")],
+                spacing=5,
+                tight=True,
+            ),
+            on_click=self._on_connect_click,
+            style=ft.ButtonStyle(bgcolor=hpe.HPE_GREEN, color=hpe.WHITE),
+        )
+
         self.indicator_icon = ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.RED_400, size=12)
         self.indicator_text = ft.Text("Disconnected", size=12)
         self.connection_indicator = ft.Container(
-            content=ft.Row([
-                self.indicator_icon,
-                self.indicator_text,
-            ], spacing=5),
+            content=ft.Row([self.indicator_icon, self.indicator_text], spacing=5),
             padding=ft.Padding(10, 5, 10, 5),
             border_radius=20,
             bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.WHITE),
         )
-        
-        # Auto-load first profile
+
+        self.credential_status = ft.Text(
+            self._credential_status_text(),
+            size=11,
+            color=ft.Colors.GREY_400,
+        )
+
+        self._refresh_profile_options()
         if self.state.profiles:
-            self.profile_dropdown.value = self.state.profiles[0]['name']
+            self.profile_dropdown.value = self.state.profiles[0]["name"]
             self._load_profile_data(self.state.profiles[0])
-        
-        # Layout
-        self.content = ft.Column([
-            ft.Row([
-                ft.Text("SAP Connection", size=16, weight=ft.FontWeight.W_500),
-                self.connection_indicator,
-            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            ft.Row([
-                self.profile_dropdown, 
-                self.system_dropdown, 
-                self.client_field
-            ], spacing=10, wrap=True),
-            ft.Row([
-                self.user_field, 
-                self.password_field, 
-                self.save_profile_btn, 
-                self.connect_btn
-            ], spacing=10, wrap=True),
-        ], spacing=12)
-        
+        else:
+            self._apply_auth_mode_ui()
+
+        self.content = ft.Column(
+            [
+                ft.Row(
+                    [
+                        ft.Text("SAP Connection", size=16, weight=ft.FontWeight.W_500),
+                        self.connection_indicator,
+                    ],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                ),
+                ft.Row(
+                    [
+                        self.profile_dropdown,
+                        self.system_dropdown,
+                        self.client_field,
+                        self.language_field,
+                    ],
+                    spacing=10,
+                    wrap=True,
+                ),
+                ft.Row(
+                    [
+                        self.user_field,
+                        self.password_field,
+                        self.auth_mode_dropdown,
+                        self.save_profile_btn,
+                        self.delete_profile_btn,
+                        self.connect_btn,
+                    ],
+                    spacing=10,
+                    wrap=True,
+                ),
+                self.credential_status,
+            ],
+            spacing=12,
+        )
+
         self.padding = 20
         self.bgcolor = ft.Colors.with_opacity(0.05, ft.Colors.WHITE)
         self.border_radius = 10
-    
+
+    def _auth_mode_options(self):
+        """Return supported auth-mode dropdown options."""
+        options = [
+            ft.dropdown.Option(key=AUTH_MODE_MANUAL, text="Manual"),
+            ft.dropdown.Option(key=AUTH_MODE_SSO, text="SSO / SAP Login"),
+        ]
+        if self.state.keyring_status.get("available"):
+            options.insert(1, ft.dropdown.Option(key=AUTH_MODE_STORED, text="Stored Credential"))
+        return options
+
+    def _refresh_profile_options(self):
+        """Refresh the profile dropdown from state."""
+        self.profile_dropdown.options = [
+            ft.dropdown.Option(key=profile["name"], text=profile["name"])
+            for profile in self.state.profiles
+        ]
+
+    def _profile_by_name(self, name: str) -> Optional[Dict]:
+        """Return a saved profile by name."""
+        for profile in self.state.profiles:
+            if profile["name"] == name:
+                return profile
+        return None
+
+    def _get_connection_by_value(self, value: Optional[str]) -> Optional[Dict]:
+        """Resolve a SAP connection from a saved id, UUID, name, or SID."""
+        if not value:
+            return None
+
+        for connection in self.state.sap_connections:
+            if value in {
+                connection.get("id", ""),
+                connection.get("uuid", ""),
+                connection.get("name", ""),
+                connection.get("sid", ""),
+            }:
+                return connection
+        return None
+
+    def _get_selected_connection(self) -> Optional[Dict]:
+        """Return the SAP Logon entry currently selected in the UI."""
+        return self._get_connection_by_value(self.system_dropdown.value)
+
+    def _find_matching_connection(self, app, selected: Dict):
+        """Find a live SAP GUI connection for the selected SAP Logon entry."""
+        return sap_find_matching_connection(app, selected)
+
+    def _find_matching_session(self, app, selected: Dict, require_user: bool = True):
+        """Find a SAP session for the selected SAP Logon entry."""
+        return sap_find_matching_session(app, selected, require_user=require_user)
+
+    def _attach_session(self, session, user: str, selected_connection: Dict):
+        """Store the SAP session in shared state and update UI."""
+        self.state.session = None
+        self.state.sap_connected = True
+        self.state.current_user = user
+        self.state.active_connection = dict(selected_connection or {})
+        self._update_indicator(True, user)
+        self.state.set_status(
+            f"Connected to {selected_connection['name']} as {user}",
+            ft.Colors.GREEN_400,
+        )
+        self.state.show_progress(False)
+        self.state.notify_connect()
+        audit_event("sap_connect_end", selected_connection["name"], "success", user=user)
+        self._page.update()
+
+    def _clear_connection_state(self):
+        """Clear any attached SAP state after a failed or partial connect."""
+        self.state.session = None
+        self.state.sap_connected = False
+        self.state.current_user = ""
+        self.state.active_connection = {}
+        self.state.notify_connect()
+
+    def _wait_for_connection_session(self, connection, timeout: int = 30):
+        """Wait for a new SAP session window to become available on a connection."""
+        start = time.time()
+        while time.time() - start < timeout:
+            try:
+                if connection and connection.Children.Count > 0:
+                    session = connection.Children(0)
+                    session.findById("wnd[0]")
+                    return session
+            except Exception:
+                pass
+            time.sleep(0.5)
+        return None
+
+    def _fill_login_fields(self, session, client: str, username: str, password: str, language: str) -> bool:
+        """Populate the SAP login screen when those fields are present."""
+        if not session:
+            return False
+
+        if not wait_for_session_element(session, "wnd[0]/usr/txtRSYST-BNAME", timeout=30):
+            return False
+
+        if client:
+            session.findById("wnd[0]/usr/txtRSYST-MANDT").text = client
+        if username:
+            session.findById("wnd[0]/usr/txtRSYST-BNAME").text = username
+        if password:
+            session.findById("wnd[0]/usr/pwdRSYST-BCODE").text = password
+        if language:
+            session.findById("wnd[0]/usr/txtRSYST-LANGU").text = language
+
+        session.findById("wnd[0]").sendVKey(0)
+
+        try:
+            if wait_for_session_element(session, "wnd[1]/usr/radMULTI_LOGON_OPT2", timeout=5):
+                session.findById("wnd[1]/tbar[0]/btn[0]").press()
+        except Exception:
+            logger.debug("No multi-logon popup detected", exc_info=True)
+
+        return True
+
+    def _selected_auth_mode(self) -> str:
+        """Return the currently selected auth mode."""
+        value = self.auth_mode_dropdown.value or AUTH_MODE_MANUAL
+        if value == AUTH_MODE_STORED and not self.state.keyring_status.get("available"):
+            return AUTH_MODE_MANUAL
+        return value
+
+    def _current_profile_name(self) -> str:
+        """Return the active profile name or a generated fallback."""
+        selected_connection = self._get_selected_connection()
+        if self._loaded_profile:
+            return self._loaded_profile.get("name", "")
+        connection_label = (selected_connection or {}).get("name") or (selected_connection or {}).get("sid") or "Profile"
+        user = (self.user_field.value or "").strip()
+        return f"{connection_label}_{user}" if user else connection_label
+
+    def _current_credential_ref(self) -> str:
+        """Return the active credential ref."""
+        if self._loaded_profile and self._loaded_profile.get("credential_ref"):
+            return self._loaded_profile["credential_ref"]
+        return build_credential_ref(self._current_profile_name())
+
+    def _credential_status_text(self) -> str:
+        """Return the current credential status helper text."""
+        auth_mode = self._selected_auth_mode()
+        if auth_mode == AUTH_MODE_STORED:
+            if not self.state.keyring_status.get("available"):
+                reason = self.state.keyring_status.get("reason", "Keyring unavailable")
+                return f"Stored credentials disabled: {reason}"
+            if self._loaded_profile and self._loaded_profile.get("credential_ref"):
+                return "Credential stored securely in Windows Credential Manager."
+            return "Password will be stored securely in Windows Credential Manager when you save."
+        if auth_mode == AUTH_MODE_SSO:
+            return "SSO/SAP login mode does not persist secrets."
+        return "Manual mode never saves the password to disk."
+
+    def _apply_auth_mode_ui(self):
+        """Adjust the password UI for the selected auth mode."""
+        auth_mode = self._selected_auth_mode()
+        self.password_field.disabled = auth_mode == AUTH_MODE_SSO
+        if auth_mode == AUTH_MODE_STORED:
+            self.password_field.label = "Password (save to keyring)"
+        elif auth_mode == AUTH_MODE_SSO:
+            self.password_field.label = "Password (not used in SSO)"
+            self.password_field.value = ""
+        else:
+            self.password_field.label = "Password (session only)"
+        self.credential_status.value = self._credential_status_text()
+
+    def _update_profiles_state(self):
+        """Reload profiles into shared state and refresh the dropdown."""
+        profiles = load_profiles()
+        self.state.profiles = [profile.to_dict() for profile in profiles]
+        self._refresh_profile_options()
+
+    def _connect_worker(self, selected_connection: Dict):
+        """Open the selected SAP connection without blocking the Flet UI thread."""
+        import pythoncom
+
+        pythoncom.CoInitialize()
+        try:
+            import win32com.client
+
+            app = get_running_application(win32com.client)
+            matching_connection = None
+            if app:
+                session, user = self._find_matching_session(app, selected_connection, require_user=True)
+                if session and user:
+                    self._attach_session(session, user, selected_connection)
+                    return
+                matching_connection = self._find_matching_connection(app, selected_connection)
+
+            auth_mode = self._selected_auth_mode()
+            client = (self.client_field.value or "").strip()
+            username = (self.user_field.value or "").strip()
+            language = (self.language_field.value or "EN").strip() or "EN"
+            password = ""
+
+            if auth_mode == AUTH_MODE_STORED:
+                if not self.state.keyring_status.get("available"):
+                    reason = self.state.keyring_status.get("reason", "Keyring unavailable")
+                    self.state.set_status(f"Stored credentials unavailable: {reason}", ft.Colors.RED_400)
+                    self._clear_connection_state()
+                    self._update_indicator(False)
+                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    return
+
+                password = get_password(self._current_credential_ref()) or ""
+                if not password:
+                    self.state.set_status("No stored credential found for this profile", ft.Colors.RED_400)
+                    self._clear_connection_state()
+                    self._update_indicator(False)
+                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    return
+            elif auth_mode == AUTH_MODE_MANUAL:
+                password = self.password_field.value or ""
+
+            should_fill_login = auth_mode in {AUTH_MODE_MANUAL, AUTH_MODE_STORED} and bool(
+                client or username or password
+            )
+
+            audit_event("sap_connect_start", selected_connection["name"], "success", user=username)
+
+            app = app or ensure_running_application(win32com.client)
+            if not app:
+                self.state.set_status("Could not attach to SAP GUI. Ensure SAP Logon is installed and available.", ft.Colors.RED_400)
+                self._clear_connection_state()
+                self._update_indicator(False)
+                audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                return
+
+            matching_connection = matching_connection or self._find_matching_connection(app, selected_connection)
+            if not matching_connection:
+                try:
+                    matching_connection = app.OpenConnection(selected_connection["name"], True)
+                except Exception as ex:
+                    self.state.set_status(f"SAP connection failed: {str(ex)[:120]}", ft.Colors.RED_400)
+                    self._clear_connection_state()
+                    self._update_indicator(False)
+                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    return
+
+                self.state.set_status(
+                    f"SAP opened for {selected_connection['name']}... waiting for login...",
+                    ft.Colors.BLUE_400,
+                )
+                self._page.update()
+            else:
+                self.state.set_status(
+                    f"SAP login is already open for {selected_connection['name']}... waiting for login...",
+                    ft.Colors.BLUE_400,
+                )
+                self._page.update()
+
+            login_session = self._wait_for_connection_session(matching_connection, timeout=30)
+            if should_fill_login and login_session:
+                try:
+                    filled = self._fill_login_fields(login_session, client, username, password, language)
+                    if filled:
+                        self.state.set_status(
+                            f"Submitted SAP credentials for {selected_connection['name']}... waiting for login...",
+                            ft.Colors.BLUE_400,
+                        )
+                        self._page.update()
+                except Exception as ex:
+                    logger.exception("Failed to fill SAP login fields")
+                    self.state.set_status(f"SAP login failed: {str(ex)[:120]}", ft.Colors.RED_400)
+                    self._clear_connection_state()
+                    self._update_indicator(False)
+                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    return
+
+            start_time = time.time()
+            while time.time() - start_time < SAP_CONNECT_TIMEOUT:
+                time.sleep(2)
+                try:
+                    app = get_running_application(win32com.client) or app
+                    session, user = self._find_matching_session(app, selected_connection, require_user=True)
+                    if session and user:
+                        self._attach_session(session, user, selected_connection)
+                        return
+                except Exception:
+                    logger.debug("Waiting for SAP login", exc_info=True)
+
+                elapsed = int(time.time() - start_time)
+                self.state.set_status(f"Waiting for SAP login... ({elapsed}s)", ft.Colors.BLUE_400)
+                self._page.update()
+
+            self.state.set_status(
+                "SAP opened, but login is not complete yet. Finish login in SAP and click Connect again.",
+                ft.Colors.AMBER_400,
+            )
+            self._clear_connection_state()
+            self._update_indicator(False)
+            audit_event("sap_connect_end", selected_connection["name"], "partial", user=username)
+
+        except Exception as ex:
+            logger.exception("SAP connect flow failed")
+            self.state.set_status(f"Error: {str(ex)[:80]}", ft.Colors.RED_400)
+            self._clear_connection_state()
+            self._update_indicator(False)
+            audit_event("sap_connect_end", selected_connection["name"], "failure", user=self.state.current_user)
+        finally:
+            self.connect_btn.disabled = False
+            self.state.show_progress(False)
+            self._page.update()
+            pythoncom.CoUninitialize()
+
     def _on_profile_select(self, e):
         """Handle profile selection."""
         if not self.profile_dropdown.value:
             return
-        
-        for p in self.state.profiles:
-            if p['name'] == self.profile_dropdown.value:
-                self._load_profile_data(p)
-                self._page.update()
-                break
-    
+
+        profile = self._profile_by_name(self.profile_dropdown.value)
+        if profile:
+            self._load_profile_data(profile)
+            self._page.update()
+
     def _load_profile_data(self, profile: dict):
         """Load profile data into fields."""
-        # Match system to dropdown
-        sys_val = profile.get('system', '')
-        for c in self.state.sap_connections:
-            if c['sid'] == sys_val or c['name'] == sys_val:
-                self.system_dropdown.value = c['sid']
-                break
-        
-        self.client_field.value = profile.get('client', '100')
-        self.user_field.value = profile.get('user', '')
-        self.password_field.value = profile.get('password', '')
-        
+        self._loaded_profile = profile
+        connection = self._get_connection_by_value(profile.get("system", ""))
+        if connection:
+            self.system_dropdown.value = connection["id"]
+
+        self.client_field.value = profile.get("client", "100")
+        self.user_field.value = profile.get("user", "")
+        self.language_field.value = profile.get("language", "EN")
+        auth_mode = profile.get("auth_mode", AUTH_MODE_MANUAL)
+        if auth_mode == AUTH_MODE_STORED and not self.state.keyring_status.get("available"):
+            auth_mode = AUTH_MODE_MANUAL
+        self.auth_mode_dropdown.value = auth_mode
+        self.password_field.value = ""
+        self.delete_profile_btn.visible = True
+        self._apply_auth_mode_ui()
         self.state.set_status(f"Loaded profile: {profile['name']}", ft.Colors.BLUE_400)
-    
+
     def _on_system_select(self, e):
         """Handle system selection."""
-        if self.system_dropdown.value:
-            for c in self.state.sap_connections:
-                if c['sid'] == self.system_dropdown.value:
-                    self.state.set_status(
-                        f"Selected: {c['name']} - {c['server']}", 
-                        ft.Colors.BLUE_400
-                    )
-                    break
+        connection = self._get_selected_connection()
+        if connection:
+            self.state.set_status(
+                f"Selected: {connection['name']} - {connection['server']}",
+                ft.Colors.BLUE_400,
+            )
             self._page.update()
-    
+
+    def _on_auth_mode_change(self, e):
+        """React to auth-mode changes."""
+        if self.auth_mode_dropdown.value == AUTH_MODE_STORED and not self.state.keyring_status.get("available"):
+            self.auth_mode_dropdown.value = AUTH_MODE_MANUAL
+            self.state.set_status(
+                f"Stored credentials unavailable: {self.state.keyring_status.get('reason', 'Keyring unavailable')}",
+                ft.Colors.AMBER_400,
+            )
+        self._apply_auth_mode_ui()
+        self._page.update()
+
     def _on_save_profile(self, e):
-        """Save current inputs as profile."""
-        if not self.system_dropdown.value or not self.user_field.value:
-            self.state.set_status("Select system and enter username", ft.Colors.RED_400)
+        """Save current inputs as profile metadata and optional keyring secret."""
+        selected_connection = self._get_selected_connection()
+        if not selected_connection:
+            self.state.set_status("Select system", ft.Colors.RED_400)
             return
-        
-        from src.config.profiles import Profile, add_or_update_profile, load_profiles
-        
-        name = f"{self.system_dropdown.value}_{self.user_field.value}"
+
+        auth_mode = self._selected_auth_mode()
+        username = (self.user_field.value or "").strip()
+        password = self.password_field.value or ""
+        language = (self.language_field.value or "EN").strip() or "EN"
+        client = (self.client_field.value or "100").strip() or "100"
+
+        if auth_mode == AUTH_MODE_STORED and not self.state.keyring_status.get("available"):
+            reason = self.state.keyring_status.get("reason", "Keyring unavailable")
+            self.state.set_status(f"Stored credentials unavailable: {reason}", ft.Colors.RED_400)
+            return
+
+        if auth_mode == AUTH_MODE_STORED and not username:
+            self.state.set_status("Username is required for stored credentials", ft.Colors.RED_400)
+            return
+
+        connection_label = selected_connection.get("name") or selected_connection.get("sid")
+        default_name = f"{connection_label}_{username}" if username else connection_label
+        name = self._loaded_profile.get("name", default_name) if self._loaded_profile else default_name
+        credential_ref = build_credential_ref(name)
+        previous_profile = self._loaded_profile or {}
+
+        if auth_mode == AUTH_MODE_STORED:
+            existing_password = get_password(credential_ref)
+            if password:
+                store_password(credential_ref, password)
+                audit_event("credential_store", name, "success", user=username)
+            elif not existing_password:
+                self.state.set_status("Enter a password to store securely", ft.Colors.RED_400)
+                return
+        elif previous_profile.get("auth_mode") == AUTH_MODE_STORED and previous_profile.get("credential_ref"):
+            deleted = delete_password(previous_profile["credential_ref"])
+            audit_event(
+                "credential_delete",
+                previous_profile["name"],
+                "success" if deleted else "warning",
+                user=previous_profile.get("user", ""),
+            )
+
         profile = Profile(
             name=name,
-            system=self.system_dropdown.value,
-            client=self.client_field.value,
-            user=self.user_field.value,
-            password=self.password_field.value
+            system=selected_connection["name"],
+            sid=selected_connection.get("sid", ""),
+            client=client,
+            user=username,
+            language=language,
+            auth_mode=auth_mode,
+            credential_ref=credential_ref if auth_mode == AUTH_MODE_STORED else "",
         )
-        
-        add_or_update_profile(profile)
-        
-        # Reload profiles
-        profiles = load_profiles()
-        self.state.profiles = [p.to_dict() for p in profiles]
-        
-        # Update dropdown
-        self.profile_dropdown.options = [
-            ft.dropdown.Option(key=p['name'], text=p['name']) 
-            for p in self.state.profiles
-        ]
+
+        if not add_or_update_profile(profile):
+            self.state.set_status("Failed to save profile", ft.Colors.RED_400)
+            return
+
+        self.password_field.value = ""
+        self._update_profiles_state()
         self.profile_dropdown.value = name
-        
-        self.state.set_status(f"✓ Profile '{name}' saved", ft.Colors.GREEN_400)
+        self._loaded_profile = profile.to_dict()
+        self.delete_profile_btn.visible = True
+        self._apply_auth_mode_ui()
+        self.state.set_status(f"Profile '{name}' saved", ft.Colors.GREEN_400)
+        audit_event("profile_save", name, "success", user=username)
         self._page.update()
-    
+
+    def _on_delete_profile(self, e):
+        """Delete the currently selected profile."""
+        if not self._loaded_profile:
+            return
+
+        profile = self._loaded_profile
+        credential_checkbox = ft.Checkbox(
+            label="Delete stored credential too",
+            value=bool(profile.get("credential_ref")),
+            visible=bool(profile.get("credential_ref")),
+        )
+
+        def on_confirm(event):
+            dialog.open = False
+            deleted_credential = False
+            if credential_checkbox.visible and credential_checkbox.value:
+                deleted_credential = delete_password(profile.get("credential_ref", ""))
+                audit_event(
+                    "credential_delete",
+                    profile["name"],
+                    "success" if deleted_credential else "warning",
+                    user=profile.get("user", ""),
+                )
+
+            delete_profile(profile["name"])
+            audit_event("profile_delete", profile["name"], "success", user=profile.get("user", ""))
+            self._loaded_profile = None
+            self._update_profiles_state()
+            self.profile_dropdown.value = None
+            self.password_field.value = ""
+            self.delete_profile_btn.visible = False
+            if self.state.profiles:
+                self.profile_dropdown.value = self.state.profiles[0]["name"]
+                self._load_profile_data(self.state.profiles[0])
+            else:
+                self.auth_mode_dropdown.value = AUTH_MODE_MANUAL
+                self._apply_auth_mode_ui()
+            self.state.set_status(f"Profile '{profile['name']}' deleted", ft.Colors.GREEN_400)
+            self._page.update()
+
+        def on_cancel(event):
+            dialog.open = False
+            self._page.update()
+
+        dialog = ft.AlertDialog(
+            title=ft.Text("Delete Profile"),
+            content=ft.Column(
+                [
+                    ft.Text(f"Delete profile '{profile['name']}'?"),
+                    credential_checkbox,
+                ],
+                tight=True,
+                spacing=10,
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=on_cancel),
+                ft.TextButton("Delete", on_click=on_confirm),
+            ],
+        )
+        self._page.overlay.append(dialog)
+        dialog.open = True
+        self._page.update()
+
     def _on_connect_click(self, e):
         """Handle connect button click."""
-        # Validate
-        sid = self.system_dropdown.value
-        if not sid:
+        selected_connection = self._get_selected_connection()
+        if not selected_connection:
             self.state.set_status("Select SAP system", ft.Colors.RED_400)
             return
-        if not self.user_field.value or not self.password_field.value:
-            self.state.set_status("Enter username and password", ft.Colors.RED_400)
+
+        if not selected_connection.get("name"):
+            self.state.set_status("Selected SAP system is missing a SAP Logon entry name", ft.Colors.RED_400)
             return
-        
-        self.state.set_status("Launching SAP and logging in...", ft.Colors.BLUE_400)
+
+        self.state.set_status("Opening SAP connection...", ft.Colors.BLUE_400)
         self.state.show_progress(True)
+        self.connect_btn.disabled = True
         self._page.update()
-        
-        try:
-            import win32com.client
-            from src.core.sap_utils import get_sapshcut_path
-            
-            sapshcut = get_sapshcut_path()
-            if not sapshcut:
-                self.state.set_status("sapshcut.exe not found", ft.Colors.RED_400)
-                self.state.show_progress(False)
-                return
-            
-            # Launch SAP
-            cmd = [
-                str(sapshcut),
-                f"-system={sid}",
-                f"-client={self.client_field.value or '100'}",
-                f"-user={self.user_field.value}",
-                f"-pw={self.password_field.value}",
-                "-language=EN",
-                "-maxgui"
-            ]
-            subprocess.Popen(cmd, shell=False)
-            
-            self.state.set_status("SAP launching... waiting for login...", ft.Colors.BLUE_400)
-            self._page.update()
-            
-            # Wait for login
-            max_wait = 30
-            start_time = time.time()
-            
-            while time.time() - start_time < max_wait:
-                time.sleep(2)
-                try:
-                    sap = win32com.client.GetObject("SAPGUI")
-                    app = sap.GetScriptingEngine
-                    if app and app.Children.Count > 0:
-                        conn = app.Children(0)
-                        if conn.Children.Count > 0:
-                            session = conn.Children(0)
-                            user = session.Info.User
-                            if user:
-                                self.state.session = session
-                                self.state.sap_connected = True
-                                self.state.current_user = user
-                                self._update_indicator(True, user)
-                                self.state.set_status(f"✓ Connected as {user}", ft.Colors.GREEN_400)
-                                self.state.show_progress(False)
-                                self.state.notify_connect()
-                                self._page.update()
-                                return
-                except:
-                    pass
-                
-                elapsed = int(time.time() - start_time)
-                self.state.set_status(f"Waiting for SAP login... ({elapsed}s)", ft.Colors.BLUE_400)
-                self._page.update()
-            
-            # Timeout
-            self.state.set_status("Timeout waiting for SAP. Check credentials.", ft.Colors.AMBER_400)
-            self.state.sap_connected = False
-            
-        except Exception as ex:
-            self.state.set_status(f"Error: {str(ex)[:50]}", ft.Colors.RED_400)
-            self.state.sap_connected = False
-            self._update_indicator(False)
-        
-        self.state.show_progress(False)
-        self._page.update()
-    
+
+        thread = threading.Thread(target=self._connect_worker, args=(selected_connection,), daemon=True)
+        thread.start()
+
     def _update_indicator(self, connected: bool, user: str = ""):
         """Update connection indicator."""
         if connected:

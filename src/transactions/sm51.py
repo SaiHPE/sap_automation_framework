@@ -7,6 +7,8 @@ import pandas as pd
 import time
 import logging
 
+from src.utils.constants import EXPORTS_EXCEL_DIR
+
 logger = logging.getLogger(__name__)
 
 # SM51 table element paths
@@ -60,7 +62,7 @@ class SM51Transaction:
     def _try_vbs_export(session) -> Path:
         """Use VBS-style button presses for export."""
         try:
-            output_dir = Path("reports/excel")
+            output_dir = EXPORTS_EXCEL_DIR
             output_dir.mkdir(parents=True, exist_ok=True)
             
             timestamp = time.strftime("%Y%m%d_%H%M%S")
@@ -130,7 +132,7 @@ class SM51Transaction:
     def _try_native_export(session) -> Path:
         """Use SAP's native grid export (Ctrl+Shift+F7)."""
         try:
-            output_dir = Path("reports/excel")
+            output_dir = EXPORTS_EXCEL_DIR
             output_dir.mkdir(parents=True, exist_ok=True)
             
             timestamp = time.strftime("%Y%m%d_%H%M%S")
@@ -244,7 +246,7 @@ class SM51Transaction:
         df = pd.DataFrame(data)
         logger.info(f"Extracted {len(df)} rows from SM51")
         
-        return export_to_excel(df, Path("reports/excel"), prefix="SM51")
+        return export_to_excel(df, EXPORTS_EXCEL_DIR, prefix="SM51")
     
     @staticmethod
     def _text_extract(session) -> Path:
@@ -274,11 +276,11 @@ class SM51Transaction:
         if data:
             df = pd.DataFrame(data)
             logger.info(f"Text extraction got {len(df)} rows from SM51")
-            return export_to_excel(df, Path("reports/excel"), prefix="SM51")
+            return export_to_excel(df, EXPORTS_EXCEL_DIR, prefix="SM51")
         
         # Return empty data file
         df = pd.DataFrame([{"Status": "No data extracted", "Message": "SM51 screen format not recognized"}])
-        return export_to_excel(df, Path("reports/excel"), prefix="SM51")
+        return export_to_excel(df, EXPORTS_EXCEL_DIR, prefix="SM51")
     
     @staticmethod
     def _clipboard_extract(shell) -> list:

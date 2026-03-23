@@ -1,5 +1,7 @@
 # SAP Automation Framework - High-Level Design (HLD)
 
+> Historical note: portions of this design describe the earlier storage model. For current credential handling, retention, and managed-path behavior, use [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md). For release packaging guidance, use [Release Process](RELEASE_PROCESS.md).
+
 ## 1. Executive Summary
 
 The SAP Automation Framework is a Windows desktop application that automates SAP GUI transactions, providing batch processing, scheduling, and reporting capabilities. This document describes the high-level design decisions and system structure.
@@ -62,7 +64,7 @@ The SAP Automation Framework is a Windows desktop application that automates SAP
 
 | Component | Responsibility |
 |-----------|----------------|
-| `sap_utils.py` | Read SAP Logon connections, find sapshcut.exe |
+| `sap_utils.py` | Read SAP Logon connections and resolve connection identities |
 | `screenshot.py` | Capture SAP GUI window screenshots |
 | `session.py` | SAP session utilities |
 
@@ -110,14 +112,15 @@ The SAP Automation Framework is a Windows desktop application that automates SAP
 - Desktop-native feel with minimal dependencies
 - Built-in support for async operations
 
-### 4.2 SAP Integration: win32com + sapshcut.exe
+### 4.2 SAP Integration: win32com + SAP GUI Scripting OpenConnection
 
-**Decision**: Use Windows COM API with SAP shortcut launcher
+**Decision**: Use Windows COM API with SAP GUI Scripting `OpenConnection`
 
 **Rationale**:
 - Direct SAP GUI Scripting access
 - No third-party SAP libraries required
-- Automatic login via sapshcut.exe command line
+- Open SAP Logon entries by their configured description
+- Detect connection failures synchronously from the scripting API
 - Full control over SAP sessions
 
 ### 4.3 State Management: Centralized AppState
@@ -159,7 +162,7 @@ The SAP Automation Framework is a Windows desktop application that automates SAP
 ```
 Application  →  win32com.client  →  SAPGUI.exe  →  SAP Server
      │
-     └── sapshcut.exe -system=SID -user=USER -pw=PASS
+     └── GuiApplication.OpenConnection("<SAP Logon entry>", True)
 ```
 
 **Prerequisites**:
@@ -181,11 +184,11 @@ Application  →  smtplib (TLS)  →  SMTP Server  →  Recipients
 
 | Path | Purpose |
 |------|---------|
-| `config/` | JSON configuration files |
-| `reports/excel/` | Excel exports |
-| `reports/pdf/` | PDF reports |
-| `reports/screenshots/` | SAP screenshots |
-| `logs/` | Application logs |
+| `%LOCALAPPDATA%\SAP Automation\config\` | JSON configuration files |
+| `%LOCALAPPDATA%\SAP Automation\exports\excel\` | Excel exports |
+| `%LOCALAPPDATA%\SAP Automation\exports\pdf\` | PDF reports |
+| `%LOCALAPPDATA%\SAP Automation\exports\screenshots\` | SAP screenshots |
+| `%LOCALAPPDATA%\SAP Automation\logs\` | Application logs |
 
 ---
 

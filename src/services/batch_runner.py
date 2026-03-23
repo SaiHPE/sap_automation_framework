@@ -9,6 +9,9 @@ from datetime import datetime
 import time
 import logging
 
+from src.services.history_service import add_history_entry
+from src.utils.audit import audit_event
+
 logger = logging.getLogger(__name__)
 
 
@@ -44,7 +47,7 @@ class BatchResult:
         return sum(1 for r in self.transaction_results if r.status == "error")
 
 
-def run_batch(batch_name: str, session=None, on_progress=None) -> BatchResult:
+def run_batch(batch_name: str, session=None, on_progress=None, selected_connection=None) -> BatchResult:
     """
     Execute a batch of transactions.
     
@@ -81,13 +84,18 @@ def run_batch(batch_name: str, session=None, on_progress=None) -> BatchResult:
         session = None
         try:
             import win32com.client
-            sap = win32com.client.GetObject("SAPGUI")
-            app = sap.GetScriptingEngine
-            if app and app.Children.Count > 0:
-                conn = app.Children(0)
-                if conn.Children.Count > 0:
-                    session = conn.Children(0)
-                    logger.info(f"Got SAP session for batch: {batch_name}")
+            from src.core.sap_utils import get_first_session, get_session_for_connection
+
+            if selected_connection:
+                session, _ = get_session_for_connection(
+                    win32com.client,
+                    selected_connection,
+                    require_user=True,
+                )
+            if not session:
+                session = get_first_session(win32com.client)
+            if session:
+                logger.info(f"Got SAP session for batch: {batch_name}")
         except Exception as e:
             logger.warning(f"No SAP session available: {e}")
         
@@ -106,6 +114,7 @@ def run_batch(batch_name: str, session=None, on_progress=None) -> BatchResult:
         )
     
         logger.info(f"Starting batch '{batch_name}' with {len(batch.transactions)} transactions")
+        audit_event("batch_start", batch_name, "success")
         
         if on_progress:
             on_progress(f"Starting batch {batch_name}...", 0)
@@ -127,6 +136,7 @@ def run_batch(batch_name: str, session=None, on_progress=None) -> BatchResult:
                 status="Success" if tx_result.status == "success" else "Error",
                 excel=tx_result.excel_path,
                 screenshot=tx_result.screenshot_path,
+                pdf=result.pdf_path,
                 error=tx_result.error,
                 batch_name=batch_name
             )
@@ -159,6 +169,7 @@ def run_batch(batch_name: str, session=None, on_progress=None) -> BatchResult:
         
         logger.info(f"Batch '{batch_name}' completed: {result.status} "
                     f"({result.success_count}/{total} successful)")
+        audit_event("batch_end", batch_name, result.status)
         
         return result
     
@@ -220,24 +231,15 @@ def _run_single_transaction(tcode: str, session) -> TransactionResult:
     return result
 
 
-def _add_to_history(tcode: str, status: str, excel=None, screenshot=None, error=None, batch_name=None):
+def _add_to_history(tcode: str, status: str, excel=None, screenshot=None, pdf=None, error=None, batch_name=None):
     """Add entry to execution history."""
-    from src.config.loader import load_json, save_json, get_config_path
-    
-    entry = {
-        "timestamp": datetime.now().isoformat(),
-        "transaction": tcode,
-        "status": status,
-        "excel": str(excel) if excel else "",
-        "screenshot": str(screenshot) if screenshot else "",
-        "error": error or "",
-        "batch": batch_name or ""  # Track which batch this was part of
-    }
-    
-    history_file = get_config_path("execution_history.json")
-    history = load_json(history_file, [])
-    history.insert(0, entry)
-    history = history[:100]  # Keep last 100
-    save_json(history_file, history)
-    
+    add_history_entry(
+        transaction=tcode,
+        status=status,
+        excel=excel,
+        screenshot=screenshot,
+        pdf=pdf,
+        error=error,
+        batch_name=batch_name,
+    )
     logger.info(f"Added to history: {tcode} ({status})")

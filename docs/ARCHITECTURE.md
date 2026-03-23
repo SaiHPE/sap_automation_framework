@@ -1,5 +1,7 @@
 # SAP Automation Framework - Architecture Document
 
+> Historical note: this document contains pre-hardening architecture details. For current credential storage, managed paths, retention, and assurance wording, use [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md). For packaged build guidance, use [Release Process](RELEASE_PROCESS.md).
+
 ## 1. Overview
 
 The SAP Automation Framework is a desktop application built with Python and Flet that automates SAP GUI transactions, extracts data, generates reports, and sends email notifications.
@@ -72,7 +74,7 @@ The SAP Automation Framework is a desktop application built with Python and Flet
 │                      EXTERNAL SYSTEMS                            │
 │  ┌─────────────────────┐  ┌─────────────────────────────────┐   │
 │  │      SAP GUI        │  │         SMTP Server             │   │
-│  │  (via sapshcut.exe) │  │    (Email notifications)        │   │
+│  │ (via COM scripting) │  │    (Email notifications)        │   │
 │  └─────────────────────┘  └─────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -84,7 +86,7 @@ The SAP Automation Framework is a desktop application built with Python and Flet
 | Layer | Technology | Purpose |
 |-------|------------|---------|
 | GUI Framework | Flet 0.80+ | Desktop UI with Flutter backend |
-| SAP Integration | win32com, sapshcut.exe | SAP GUI Scripting API |
+| SAP Integration | win32com | SAP GUI Scripting API |
 | Data Processing | pandas | DataFrame manipulation |
 | PDF Generation | ReportLab | PDF reports with tables/images |
 | Scheduling | APScheduler | Background job scheduling |
@@ -124,6 +126,9 @@ The SAP Automation Framework is a desktop application built with Python and Flet
 ---
 
 ## 5. Data Flow
+
+Current implementation note:
+- Active builds write history and generated artifacts under `%LOCALAPPDATA%\SAP Automation\`, not repo-local `config/` or `reports/` folders.
 
 ### 5.1 Manual Transaction Execution
 ```
@@ -174,9 +179,13 @@ python src/gui/app.py
 
 ## 7. Security Considerations
 
+Current implementation note:
+- SAP passwords are stored only in Windows Credential Manager through `keyring`.
+- The packaged runtime does not persist SAP passwords in `profiles.json`.
+
 | Risk | Mitigation |
 |------|------------|
-| SAP Credentials | Stored encrypted in profiles.json (base64) |
+| SAP Credentials | Stored only in Windows Credential Manager through keyring |
 | SMTP Password | Stored in settings.json (should use env vars in production) |
 | SAP Scripting | Requires admin-enabled SAP GUI settings |
 

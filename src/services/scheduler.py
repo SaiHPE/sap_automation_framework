@@ -8,6 +8,8 @@ from apscheduler.triggers.cron import CronTrigger
 from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
 import logging
 
+from src.services.retention import run_retention_cleanup
+
 logger = logging.getLogger(__name__)
 
 # Global scheduler instance
@@ -36,6 +38,15 @@ def start_scheduler():
     
     # Load scheduled batches from config
     reload_schedules()
+
+    # Daily retention cleanup
+    scheduler.add_job(
+        run_retention_cleanup,
+        CronTrigger(hour=3, minute=0),
+        id="retention_cleanup",
+        name="Retention Cleanup",
+        replace_existing=True,
+    )
     
     # Start scheduler
     scheduler.start()
@@ -143,13 +154,10 @@ def _run_scheduled_batch(batch_name: str):
     session = None
     try:
         import win32com.client
-        sap = win32com.client.GetObject("SAPGUI")
-        app = sap.GetScriptingEngine
-        if app and app.Children.Count > 0:
-            conn = app.Children(0)
-            if conn.Children.Count > 0:
-                session = conn.Children(0)
-    except:
+        from src.core.sap_utils import get_first_session
+
+        session = get_first_session(win32com.client)
+    except Exception:
         logger.warning("No SAP session available for scheduled batch")
     
     # Run the batch
@@ -163,10 +171,12 @@ def _run_scheduled_batch(batch_name: str):
 
 def get_next_run_time(batch_name: str) -> str:
     """Get the next scheduled run time for a batch."""
-    job_id = f"batch_{batch_name}"
-    job = scheduler.get_job(job_id)
-    
-    if job and job.next_run_time:
-        return job.next_run_time.strftime("%Y-%m-%d %H:%M")
-    
+    prefix = f"batch_{batch_name}_"
+    next_times = [
+        job.next_run_time
+        for job in scheduler.get_jobs()
+        if job.id.startswith(prefix) and job.next_run_time
+    ]
+    if next_times:
+        return min(next_times).strftime("%Y-%m-%d %H:%M")
     return "Not scheduled"

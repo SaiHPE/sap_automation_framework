@@ -15,6 +15,9 @@ import logging
 import ctypes
 import time
 
+from src.utils.audit import audit_event
+from src.utils.constants import EXPORTS_SCREENSHOTS_DIR
+
 logger = logging.getLogger(__name__)
 
 # PrintWindow flags
@@ -150,7 +153,7 @@ def capture_sap_window(output_path: Optional[Path] = None,
         
         # Determine output path
         if output_path is None:
-            output_path = Path("reports") / "screenshots"
+            output_path = EXPORTS_SCREENSHOTS_DIR
         
         if output_path.is_dir() or not output_path.suffix:
             output_path.mkdir(parents=True, exist_ok=True)
@@ -162,6 +165,7 @@ def capture_sap_window(output_path: Optional[Path] = None,
         # Save
         img.save(output_path)
         logger.info(f"Screenshot saved: {output_path}")
+        audit_event("export_created", "screenshot", "success", file_path=str(output_path))
         
         return output_path
         
@@ -202,7 +206,7 @@ def capture_window_bringtofront(hwnd, output_path: Optional[Path] = None,
         
         # Determine output path
         if output_path is None:
-            output_path = Path("reports") / "screenshots"
+            output_path = EXPORTS_SCREENSHOTS_DIR
         
         if output_path.is_dir() or not output_path.suffix:
             output_path.mkdir(parents=True, exist_ok=True)
@@ -213,6 +217,7 @@ def capture_window_bringtofront(hwnd, output_path: Optional[Path] = None,
         
         img.save(output_path)
         logger.info(f"Screenshot saved (fallback): {output_path}")
+        audit_event("export_created", "screenshot", "success", file_path=str(output_path))
         return output_path
         
     except Exception as e:

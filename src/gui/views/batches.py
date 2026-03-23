@@ -443,8 +443,8 @@ class BatchesView(ft.Container):
                 from src.services.batch_runner import run_batch
                 
                 logger.info(f"Starting batch runner for: {name}")
-                session = self.state.session if self.state.sap_connected else None
-                result = run_batch(name, session=session)
+                selected_connection = self.state.active_connection if self.state.sap_connected else None
+                result = run_batch(name, session=None, selected_connection=selected_connection)
                 logger.info(f"Batch completed with status: {result.status}")
                 
                 # Update UI on completion

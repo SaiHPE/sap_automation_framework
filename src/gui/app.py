@@ -2,6 +2,7 @@
 SAP Automation v3.0 - Main GUI Application
 Clean modular design with separate views.
 """
+import atexit
 import flet as ft
 import logging
 import sys
@@ -10,22 +11,30 @@ from pathlib import Path
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
-
 # Import views and state
+from src.config.settings import load_settings
 from src.gui.state import create_initial_state
 from src.gui.views.connection import ConnectionView
 from src.gui.views.transaction import TransactionView
 from src.gui.views.files import FilesView
 from src.gui.views.history import HistoryView
 from src.gui.views.batches import BatchesView
+from src.gui.views.settings import SettingsView
 from src.gui.components.status_bar import StatusBar
 from src.gui import hpe_colors as hpe
+from src.utils.audit import audit_event
+from src.utils.logging_config import setup_logging
+
+settings = load_settings()
+logger = setup_logging(__name__, settings=settings, console=True)
+
+
+def _audit_shutdown():
+    """Emit an application shutdown audit event."""
+    audit_event("app_stop", "application", "success")
+
+
+atexit.register(_audit_shutdown)
 
 
 def main(page: ft.Page):
@@ -86,6 +95,7 @@ def main(page: ft.Page):
     files_view = FilesView(page, state)
     history_view = HistoryView(page, state)
     batches_view = BatchesView(page, state)
+    settings_view = SettingsView(page, state)
     status_bar = StatusBar(page, state)
     
     # Main content area (Dashboard)
@@ -115,6 +125,12 @@ def main(page: ft.Page):
         expand=True,
     )
     
+    settings_content = ft.Container(
+        content=settings_view,
+        expand=True,
+        padding=20,
+    )
+    
     def on_nav_change(e):
         """Handle navigation changes."""
         idx = e.control.selected_index
@@ -124,6 +140,8 @@ def main(page: ft.Page):
             view_container.content = main_content
         elif idx == 1:  # Batches
             view_container.content = batches_content
+        elif idx == 2:  # Settings
+            view_container.content = settings_content
         
         page.update()
     
@@ -143,6 +161,11 @@ def main(page: ft.Page):
                 icon=ft.Icons.SCHEDULE_OUTLINED,
                 selected_icon=ft.Icons.SCHEDULE,
                 label="Batches",
+            ),
+            ft.NavigationRailDestination(
+                icon=ft.Icons.SETTINGS_OUTLINED,
+                selected_icon=ft.Icons.SETTINGS,
+                label="Settings",
             ),
         ],
         on_change=on_nav_change,
@@ -176,6 +199,18 @@ def main(page: ft.Page):
     )
     
     logger.info("SAP Automation GUI started")
+    audit_event("app_start", "application", "success")
+
+    if not state.keyring_status.get("available"):
+        state.set_status(
+            f"Keyring unavailable: {state.keyring_status.get('reason', 'Unknown reason')}",
+            ft.Colors.AMBER_400,
+        )
+    elif not state.audit_status.get("available"):
+        state.set_status(
+            f"Windows Event Log unavailable: {state.audit_status.get('reason', 'Unknown reason')}",
+            ft.Colors.AMBER_400,
+        )
 
 
 if __name__ == "__main__":

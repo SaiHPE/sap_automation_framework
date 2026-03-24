@@ -5,6 +5,9 @@ import flet as ft
 from datetime import datetime
 import logging
 
+from src.services.history_service import delete_history_entry, load_history
+from src.utils.audit import audit_event
+
 logger = logging.getLogger(__name__)
 
 
@@ -57,10 +60,8 @@ class HistoryView(ft.Container):
     
     def refresh(self):
         """Refresh history list."""
-        from src.config.loader import load_json, get_config_path
-        
-        history_file = get_config_path("execution_history.json")
-        history = load_json(history_file, [])
+        history = load_history()
+        self.state.history = history
         
         self.history_list.controls.clear()
         
@@ -104,6 +105,13 @@ class HistoryView(ft.Container):
                 ft.Icon(icon, color=color, size=16),
                 ft.Text(tcode, size=11, weight=ft.FontWeight.W_500, width=50),
                 ft.Text(time_str, size=10, color=ft.Colors.GREY_400),
+                ft.Container(expand=True),
+                ft.IconButton(
+                    icon=ft.Icons.DELETE_OUTLINE,
+                    icon_size=16,
+                    tooltip="Delete history entry",
+                    on_click=lambda e, entry_id=entry.get("id", ""): self._delete_entry(entry_id),
+                ),
             ], spacing=8),
             padding=ft.Padding(8, 4, 8, 4),
             border_radius=5,
@@ -116,3 +124,16 @@ class HistoryView(ft.Container):
         """Handle hover effect."""
         e.control.bgcolor = ft.Colors.WHITE10 if e.data == "true" else None
         e.control.update()
+
+    def _delete_entry(self, entry_id: str):
+        """Delete a history entry."""
+        if not entry_id:
+            return
+        if delete_history_entry(entry_id):
+            audit_event("history_delete", entry_id, "success")
+            self.state.set_status("History entry deleted", ft.Colors.GREEN_400)
+            self.refresh()
+        else:
+            audit_event("history_delete", entry_id, "failure")
+            self.state.set_status("Could not delete history entry", ft.Colors.RED_400)
+            self._page.update()

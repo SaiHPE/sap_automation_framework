@@ -9,6 +9,8 @@ import logging
 import os
 import glob
 
+from src.utils.constants import EXPORTS_EXCEL_DIR
+
 logger = logging.getLogger(__name__)
 
 # SM50 table element paths (SAP GUI structure varies)
@@ -52,7 +54,7 @@ class SM50Transaction:
     def _try_native_export(session) -> Path:
         """Use SAP's native Ctrl+Shift+F7 export to spreadsheet."""
         try:
-            output_dir = Path("reports/excel")
+            output_dir = EXPORTS_EXCEL_DIR
             output_dir.mkdir(parents=True, exist_ok=True)
             
             timestamp = time.strftime("%Y%m%d_%H%M%S")
@@ -186,7 +188,7 @@ class SM50Transaction:
         logger.info(f"Extracted {len(df)} rows from SM50")
         
         # Export to Excel
-        return export_to_excel(df, Path("reports/excel"), prefix="SM50")
+        return export_to_excel(df, EXPORTS_EXCEL_DIR, prefix="SM50")
     
     @staticmethod
     def _clipboard_extract(shell) -> list:

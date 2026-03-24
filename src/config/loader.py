@@ -6,11 +6,9 @@ from pathlib import Path
 from typing import Any, Optional, Union
 import logging
 
-logger = logging.getLogger(__name__)
+from src.utils.constants import CONFIG_DIR
 
-# Default config directory
-CONFIG_DIR = Path(__file__).parent.parent.parent.parent / "config"
-CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+logger = logging.getLogger(__name__)
 
 
 def load_json(path: Union[str, Path], default: Optional[Any] = None) -> Any:

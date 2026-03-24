@@ -12,6 +12,9 @@ from typing import Optional, Union, List
 import pandas as pd
 import logging
 
+from src.utils.audit import audit_event
+from src.utils.constants import EXPORTS_PDF_DIR
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,7 +45,7 @@ def create_report(title: str,
     
     # Determine output path
     if output_path is None:
-        output_path = Path("reports") / "pdf"
+        output_path = EXPORTS_PDF_DIR
     
     if output_path.is_dir() or not output_path.suffix:
         output_path.mkdir(parents=True, exist_ok=True)
@@ -112,6 +115,7 @@ def create_report(title: str,
     
     doc.build(elements)
     logger.info(f"Created PDF report: {output_path}")
+    audit_event("export_created", "pdf", "success", file_path=str(output_path))
     
     return output_path
 
@@ -128,7 +132,7 @@ def create_batch_report(batch_result) -> Path:
     """
     from src.services.batch_runner import BatchResult
     
-    output_dir = Path("reports") / "pdf"
+    output_dir = EXPORTS_PDF_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
     
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -246,5 +250,6 @@ def create_batch_report(batch_result) -> Path:
     
     doc.build(elements)
     logger.info(f"Created batch PDF report: {output_path}")
+    audit_event("export_created", "pdf_batch", "success", file_path=str(output_path))
     
     return output_path

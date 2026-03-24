@@ -3,9 +3,10 @@ Transaction view - Run SAP transactions section.
 """
 import flet as ft
 from pathlib import Path
-from datetime import datetime
 import logging
 from src.gui import hpe_colors as hpe
+from src.services.history_service import add_history_entry
+from src.utils.audit import audit_event
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ class TransactionView(ft.Container):
     
     def _on_run_click(self, e):
         """Handle run button click."""
-        if not self.state.sap_connected or not self.state.session:
+        if not self.state.sap_connected or not self.state.active_connection:
             self.state.set_status("Not connected to SAP", ft.Colors.RED_400)
             return
         
@@ -101,9 +102,27 @@ class TransactionView(ft.Container):
         screenshot_path = None
         pdf_path = None
         error = None
+        pythoncom = None
         
         try:
-            session = self.state.session
+            import pythoncom as pythoncom_module
+            import win32com.client
+            from src.core.sap_utils import get_session_for_connection
+
+            pythoncom = pythoncom_module
+            pythoncom.CoInitialize()
+            session, current_user = get_session_for_connection(
+                win32com.client,
+                self.state.active_connection,
+                require_user=True,
+            )
+            if not session:
+                raise RuntimeError("Active SAP session is no longer available. Reconnect and try again.")
+
+            if current_user:
+                self.state.current_user = current_user
+
+            audit_event("transaction_start", tcode, "success", user=self.state.current_user)
             
             # Run transaction
             session.StartTransaction(tcode)
@@ -147,12 +166,20 @@ class TransactionView(ft.Container):
             
             self.results_text.value = " | ".join(outputs) if outputs else "Completed"
             self.state.set_status(f"✓ {tcode} completed successfully", ft.Colors.GREEN_400)
+            audit_event("transaction_end", tcode, "success", user=self.state.current_user)
             
         except Exception as ex:
             logger.exception(f"Transaction {tcode} failed")
             error = str(ex)
             self.state.set_status(f"Error: {error[:50]}", ft.Colors.RED_400)
             self.results_text.value = f"Error: {error}"
+            audit_event("transaction_end", tcode, "failure", user=self.state.current_user)
+        finally:
+            try:
+                if pythoncom:
+                    pythoncom.CoUninitialize()
+            except Exception:
+                pass
         
         # Add to history
         self._add_history(tcode, "Success" if not error else "Error", 
@@ -163,23 +190,13 @@ class TransactionView(ft.Container):
     
     def _add_history(self, tcode: str, status: str, excel=None, screenshot=None, pdf=None, error=None):
         """Add entry to execution history."""
-        from src.config.loader import load_json, save_json, get_config_path
-        
-        entry = {
-            "timestamp": datetime.now().isoformat(),
-            "transaction": tcode,
-            "status": status,
-            "excel": str(excel) if excel else "",
-            "screenshot": str(screenshot) if screenshot else "",
-            "pdf": str(pdf) if pdf else "",
-            "error": error or ""
-        }
-        
-        history_file = get_config_path("execution_history.json")
-        history = load_json(history_file, [])
-        history.insert(0, entry)
-        history = history[:100]  # Keep last 100
-        save_json(history_file, history)
-        
-        self.state.history = history
+        entry = add_history_entry(
+            transaction=tcode,
+            status=status,
+            excel=excel,
+            screenshot=screenshot,
+            pdf=pdf,
+            error=error,
+        )
+        self.state.history = [entry] + [item for item in self.state.history if item.get("id") != entry.get("id")]
         self.state.notify_history_update()

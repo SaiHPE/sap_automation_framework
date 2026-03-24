@@ -1,5 +1,7 @@
 # SAP Automation Framework - High-Level Design (HLD)
 
+> Historical note: portions of this design describe the earlier storage model. For current credential handling, retention, and managed-path behavior, use [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md). For release packaging guidance, use [Release Process](RELEASE_PROCESS.md).
+
 ## 1. Executive Summary
 
 The SAP Automation Framework is a Windows desktop application that automates SAP GUI transactions, providing batch processing, scheduling, and reporting capabilities. This document describes the high-level design decisions and system structure.
@@ -182,11 +184,11 @@ Application  →  smtplib (TLS)  →  SMTP Server  →  Recipients
 
 | Path | Purpose |
 |------|---------|
-| `config/` | JSON configuration files |
-| `reports/excel/` | Excel exports |
-| `reports/pdf/` | PDF reports |
-| `reports/screenshots/` | SAP screenshots |
-| `logs/` | Application logs |
+| `%LOCALAPPDATA%\SAP Automation\config\` | JSON configuration files |
+| `%LOCALAPPDATA%\SAP Automation\exports\excel\` | Excel exports |
+| `%LOCALAPPDATA%\SAP Automation\exports\pdf\` | PDF reports |
+| `%LOCALAPPDATA%\SAP Automation\exports\screenshots\` | SAP screenshots |
+| `%LOCALAPPDATA%\SAP Automation\logs\` | Application logs |
 
 ---
 

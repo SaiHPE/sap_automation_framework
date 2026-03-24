@@ -1,19 +1,10 @@
-# SAP Automation Framework v2.0 Dependencies
+# SAP Automation runtime dependencies
 
-# Core SAP
-pysapscript>=0.5.0
+flet>=0.80.0
 pywin32>=305
-
-# Data Processing
 pandas>=2.0.0
-polars>=0.20.0
-
-# Excel/Reports
 openpyxl>=3.1.0
 reportlab>=4.0.0
-
-# Security
 keyring>=24.0.0
-
-# Images
 Pillow>=9.0.0
+apscheduler>=3.10.0

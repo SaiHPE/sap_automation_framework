@@ -1,5 +1,7 @@
 # SAP Automation Framework - Low-Level Design (LLD)
 
+> Historical note: this document still includes pre-hardening examples such as persisted passwords and repo-local paths. Treat it as background only until fully refreshed. The current source of truth is [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md) and [Release Process](RELEASE_PROCESS.md).
+
 ## 1. Introduction
 
 This document provides detailed design specifications for each component, including class diagrams, data structures, and API definitions.
@@ -16,16 +18,28 @@ This document provides detailed design specifications for each component, includ
 class Profile:
     name: str           # Unique identifier, e.g., "DEV_JSMITH"
     system: str         # SAP Logon connection id/name, e.g., "HP1 Test Server"
+    sid: str            # SAP system ID metadata, e.g., "HP1"
     client: str         # SAP Client, e.g., "100"
     user: str           # SAP Username
-    password: str       # Base64 encoded password
+    language: str       # SAP logon language, e.g., "EN"
+    auth_mode: str      # manual, stored_credential, or sso
+    credential_ref: str # Windows Credential Manager lookup key
 ```
 
-**Storage**: `config/profiles.json`
+**Storage**: `%LOCALAPPDATA%\SAP Automation\config\profiles.json`
 ```json
 {
   "profiles": [
-    {"name": "DEV_JSMITH", "system": "DEV", "client": "100", "user": "JSMITH", "password": "..."}
+    {
+      "name": "DEV_JSMITH",
+      "system": "HP1 Test Server",
+      "sid": "HP1",
+      "client": "100",
+      "user": "JSMITH",
+      "language": "EN",
+      "auth_mode": "stored_credential",
+      "credential_ref": "dev_jsmith"
+    }
   ]
 }
 ```

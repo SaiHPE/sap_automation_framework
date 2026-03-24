@@ -1,5 +1,7 @@
 # SAP Automation Framework - Architecture Document
 
+> Historical note: this document contains pre-hardening architecture details. For current credential storage, managed paths, retention, and assurance wording, use [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md). For packaged build guidance, use [Release Process](RELEASE_PROCESS.md).
+
 ## 1. Overview
 
 The SAP Automation Framework is a desktop application built with Python and Flet that automates SAP GUI transactions, extracts data, generates reports, and sends email notifications.
@@ -125,6 +127,9 @@ The SAP Automation Framework is a desktop application built with Python and Flet
 
 ## 5. Data Flow
 
+Current implementation note:
+- Active builds write history and generated artifacts under `%LOCALAPPDATA%\SAP Automation\`, not repo-local `config/` or `reports/` folders.
+
 ### 5.1 Manual Transaction Execution
 ```
 User → Click "Run Transaction" → TransactionView
@@ -174,9 +179,13 @@ python src/gui/app.py
 
 ## 7. Security Considerations
 
+Current implementation note:
+- SAP passwords are stored only in Windows Credential Manager through `keyring`.
+- The packaged runtime does not persist SAP passwords in `profiles.json`.
+
 | Risk | Mitigation |
 |------|------------|
-| SAP Credentials | Stored encrypted in profiles.json (base64) |
+| SAP Credentials | Stored only in Windows Credential Manager through keyring |
 | SMTP Password | Stored in settings.json (should use env vars in production) |
 | SAP Scripting | Requires admin-enabled SAP GUI settings |
 

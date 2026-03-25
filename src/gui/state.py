@@ -40,6 +40,7 @@ class AppState:
     # Callbacks for cross-view updates
     _on_connect_callbacks: List[Callable] = field(default_factory=list)
     _on_history_update_callbacks: List[Callable] = field(default_factory=list)
+    _on_profiles_update_callbacks: List[Callable] = field(default_factory=list)
 
     def set_page(self, page):
         """Set the page reference."""
@@ -52,6 +53,10 @@ class AppState:
     def on_history_update(self, callback: Callable):
         """Register callback for history updates."""
         self._on_history_update_callbacks.append(callback)
+
+    def on_profiles_update(self, callback: Callable):
+        """Register callback for profile changes."""
+        self._on_profiles_update_callbacks.append(callback)
 
     def notify_connect(self):
         """Notify all registered callbacks of connection change."""
@@ -68,6 +73,14 @@ class AppState:
                 cb()
             except Exception as e:
                 logger.error(f"History callback error: {e}")
+
+    def notify_profiles_update(self):
+        """Notify all registered callbacks of profile changes."""
+        for cb in self._on_profiles_update_callbacks:
+            try:
+                cb()
+            except Exception as e:
+                logger.error(f"Profiles callback error: {e}")
 
     def set_status(self, message: str, color: str = None):
         """Update status text if available."""

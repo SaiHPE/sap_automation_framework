@@ -241,6 +241,11 @@ User selects profile/system
   -> App stores only connection metadata in state
 ```
 
+Operational note:
+- The client-side SAP GUI checkbox alone is not sufficient for automation.
+- The SAP application server must also expose scripting for the target system. During HP1 troubleshooting on March 24, 2026, the root cause was that `sapgui/user_scripting` was not enabled in `RZ11`.
+- When that parameter is not enabled, SAP Logon may still open normally, but the scripting COM layer may expose no usable sessions and can report the connection as server-disabled.
+
 ### 7.2 Interactive Transaction Flow
 
 ```text

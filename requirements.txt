@@ -1,6 +1,6 @@
 # SAP Automation runtime dependencies
 
-flet>=0.80.0
+flet[all]>=0.82.2,<0.83.0
 pywin32>=305
 pandas>=2.0.0
 openpyxl>=3.1.0

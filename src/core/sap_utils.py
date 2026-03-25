@@ -13,6 +13,27 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _normalize_token(value: Optional[str]) -> str:
+    """Return a normalized string token for relaxed comparisons."""
+    return (value or "").strip().casefold()
+
+
+def _safe_getattr(obj, attr: str, default=None):
+    """Read a COM attribute without raising."""
+    try:
+        return getattr(obj, attr)
+    except Exception:
+        return default
+
+
+def _child_count(obj) -> int:
+    """Return a COM object's child count or zero when unavailable."""
+    try:
+        return int(obj.Children.Count)
+    except Exception:
+        return 0
+
+
 def _get_primary_landscape_file() -> Path:
     """Return the default SAP landscape file."""
     return Path(os.environ.get('APPDATA', '')) / 'SAP' / 'Common' / 'SAPUILandscape.xml'
@@ -215,21 +236,127 @@ def ensure_running_application(win32com_client, startup_timeout: int = 30):
     return None
 
 
+def _connection_string_matches(connection_string: str, server: str) -> bool:
+    """Match a SAP connection string against a configured host:port entry."""
+    normalized_connection = _normalize_token(connection_string)
+    normalized_server = _normalize_token(server)
+    if not normalized_connection or not normalized_server:
+        return False
+
+    if normalized_server in normalized_connection:
+        return True
+
+    if ":" not in normalized_server:
+        return False
+
+    host, port = [part.strip() for part in normalized_server.split(":", 1)]
+    return bool(host and port and f"/h/{host}" in normalized_connection and f"/s/{port}" in normalized_connection)
+
+
+def connection_is_disabled_by_server(connection) -> bool:
+    """Return whether SAP reports scripting disabled for this connection."""
+    return bool(_safe_getattr(connection, "DisabledByServer", False))
+
+
+def session_is_login_screen(session) -> bool:
+    """Return True when the session is still showing the SAP login screen."""
+    if not session:
+        return False
+
+    login_elements = (
+        "wnd[0]/usr/txtRSYST-BNAME",
+        "wnd[0]/usr/pwdRSYST-BCODE",
+        "wnd[0]/usr/txtRSYST-MANDT",
+    )
+    for element_id in login_elements:
+        try:
+            session.findById(element_id)
+            return True
+        except Exception:
+            continue
+    return False
+
+
+def session_is_ready(session) -> bool:
+    """Return True when the session has a main window and is past the login screen."""
+    if not session:
+        return False
+    try:
+        session.findById("wnd[0]")
+    except Exception:
+        return False
+    return not session_is_login_screen(session)
+
+
+def describe_connection(connection) -> Dict:
+    """Return safe diagnostics for a live SAP connection."""
+    session_count = _child_count(connection)
+    sessions = []
+    for session_idx in range(session_count):
+        session = connection.Children(session_idx)
+        sessions.append(
+            {
+                "index": session_idx,
+                "user": (_safe_getattr(_safe_getattr(session, "Info"), "User", "") or "").strip(),
+                "system_name": (_safe_getattr(_safe_getattr(session, "Info"), "SystemName", "") or "").strip(),
+                "transaction": (_safe_getattr(_safe_getattr(session, "Info"), "Transaction", "") or "").strip(),
+                "ready": session_is_ready(session),
+                "login_screen": session_is_login_screen(session),
+            }
+        )
+
+    return {
+        "description": (_safe_getattr(connection, "Description", "") or "").strip(),
+        "connection_string": (_safe_getattr(connection, "ConnectionString", "") or "").strip(),
+        "disabled_by_server": connection_is_disabled_by_server(connection),
+        "session_count": session_count,
+        "sessions": sessions,
+    }
+
+
+def describe_application(app) -> List[Dict]:
+    """Return safe diagnostics for the current SAP scripting application."""
+    diagnostics = []
+    for conn_idx in range(_child_count(app)):
+        try:
+            connection = app.Children(conn_idx)
+            diagnostic = describe_connection(connection)
+            diagnostic["index"] = conn_idx
+            diagnostics.append(diagnostic)
+        except Exception:
+            logger.debug("Failed to inspect SAP connection %s", conn_idx, exc_info=True)
+    return diagnostics
+
+
 def connection_matches(connection, selected: Optional[Dict]) -> bool:
     """Match a live SAP GUI connection to a selected SAP Logon entry."""
     if not selected:
         return True
 
+    selected_name = _normalize_token(selected.get("name"))
+    selected_sid = _normalize_token(selected.get("sid"))
+    selected_server = selected.get("server", "")
+
     try:
-        if selected.get("name") and connection.Description == selected["name"]:
+        description = _normalize_token(_safe_getattr(connection, "Description", ""))
+        if selected_name and description == selected_name:
+            return True
+        if selected_name and description and selected_name in description:
             return True
     except Exception:
         pass
 
     try:
-        for idx in range(connection.Children.Count):
+        if _connection_string_matches(_safe_getattr(connection, "ConnectionString", "") or "", selected_server):
+            return True
+    except Exception:
+        pass
+
+    try:
+        for idx in range(_child_count(connection)):
             session = connection.Children(idx)
-            if selected.get("sid") and session.Info.SystemName == selected["sid"]:
+            system_name = _normalize_token(_safe_getattr(_safe_getattr(session, "Info"), "SystemName", ""))
+            if selected_sid and system_name == selected_sid:
                 return True
     except Exception:
         pass
@@ -251,7 +378,35 @@ def find_matching_connection(app, selected: Optional[Dict]):
     return None
 
 
-def find_matching_session(app, selected: Optional[Dict], require_user: bool = True) -> Tuple[Optional[object], str]:
+def find_session_in_connection(
+    connection,
+    require_user: bool = True,
+    allow_ready_session_without_user: bool = False,
+) -> Tuple[Optional[object], str]:
+    """Find a SAP session directly inside a known connection."""
+    for session_idx in range(_child_count(connection)):
+        session = connection.Children(session_idx)
+        user = ""
+        try:
+            user = (_safe_getattr(_safe_getattr(session, "Info"), "User", "") or "").strip()
+        except Exception:
+            user = ""
+
+        if user or not require_user:
+            return session, user
+
+        if allow_ready_session_without_user and session_is_ready(session):
+            return session, user
+
+    return None, ""
+
+
+def find_matching_session(
+    app,
+    selected: Optional[Dict],
+    require_user: bool = True,
+    allow_ready_session_without_user: bool = False,
+) -> Tuple[Optional[object], str]:
     """Find a SAP session for the selected SAP Logon entry."""
     try:
         connection_count = app.Children.Count
@@ -263,15 +418,13 @@ def find_matching_session(app, selected: Optional[Dict], require_user: bool = Tr
         if selected and not connection_matches(connection, selected):
             continue
 
-        for session_idx in range(connection.Children.Count):
-            session = connection.Children(session_idx)
-            user = ""
-            try:
-                user = (session.Info.User or "").strip()
-            except Exception:
-                user = ""
-            if user or not require_user:
-                return session, user
+        session, user = find_session_in_connection(
+            connection,
+            require_user=require_user,
+            allow_ready_session_without_user=allow_ready_session_without_user,
+        )
+        if session:
+            return session, user
 
     return None, ""
 
@@ -288,12 +441,22 @@ def wait_for_session_element(session, element_id: str, timeout: int = 15, poll_i
     return False
 
 
-def get_session_for_connection(win32com_client, selected: Optional[Dict], require_user: bool = True) -> Tuple[Optional[object], str]:
+def get_session_for_connection(
+    win32com_client,
+    selected: Optional[Dict],
+    require_user: bool = True,
+    allow_ready_session_without_user: bool = False,
+) -> Tuple[Optional[object], str]:
     """Return a fresh session COM object for the selected connection in the current thread."""
     app = get_running_application(win32com_client)
     if not app:
         return None, ""
-    return find_matching_session(app, selected, require_user=require_user)
+    return find_matching_session(
+        app,
+        selected,
+        require_user=require_user,
+        allow_ready_session_without_user=allow_ready_session_without_user,
+    )
 
 
 def get_first_session(win32com_client):

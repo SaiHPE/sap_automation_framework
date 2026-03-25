@@ -92,6 +92,7 @@ These issues were present in earlier iterations and were corrected in the curren
 
 These can still cause failures even when the application code is behaving correctly:
 - SAP GUI scripting disabled on the client or SAP server
+- SAP application server parameter `sapgui/user_scripting` not enabled in `RZ11` or the server profile; this can allow SAP Logon to open while exposing no scriptable session to automation
 - SAP Logon entry missing on the workstation
 - client-side hostname, DNS, SAProuter, or landscape resolution issues
 - Windows Credential Manager unavailable or blocked by policy
@@ -111,6 +112,7 @@ These can still cause failures even when the application code is behaving correc
 ### 4.2 SAP Runtime Limitations
 
 - If SAP opens but login is not completed within the connection timeout, the app asks the user to finish login and click `Connect` again.
+- Client-side SAP GUI scripting being enabled is not by itself sufficient; the target SAP system must also have `sapgui/user_scripting` enabled server-side for the session to be scriptable.
 - Scheduled execution currently depends on SAP GUI already being available with a usable logged-in session.
 - The scheduler service may fall back to the first available SAP session rather than opening a new authenticated session for a specific profile.
 - The application audits automation actions, not every manual SAP action a user performs after login.

@@ -91,6 +91,7 @@ def run_batch(batch_name: str, session=None, on_progress=None, selected_connecti
                     win32com.client,
                     selected_connection,
                     require_user=True,
+                    allow_ready_session_without_user=True,
                 )
             if not session:
                 session = get_first_session(win32com.client)

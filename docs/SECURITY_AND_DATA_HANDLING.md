@@ -1,82 +1,232 @@
-# Security and Data Handling
+# Security, Audit, and Data Handling
 
-## Summary
+This document describes the current security-relevant behavior of SAP Automation as implemented on March 24, 2026.
 
-SAP Automation stores application metadata under `%LOCALAPPDATA%\SAP Automation\` and stores SAP secrets only in Windows Credential Manager through `keyring`. The application writes support logs locally and emits security-relevant audit events to Windows Event Log for central forwarding by the client environment.
+## 1. Security Model Summary
 
-## Client Answers
+SAP Automation uses a local-first operating model:
+- non-secret app data is stored under `%LOCALAPPDATA%\SAP Automation\`
+- stored SAP credentials are kept in Windows Credential Manager
+- support logs are written locally
+- security-relevant application actions are written to Windows Event Log
+- generated report content stays local by default and is not automatically uploaded elsewhere
+
+## 2. Credentials
+
+Supported authentication modes:
+- `manual`
+- `stored_credential`
+- `sso`
+
+Credential behavior by mode:
+
+| Mode | Password persistence | Current behavior |
+|------|----------------------|------------------|
+| `manual` | None | Password is used for the current login flow only |
+| `stored_credential` | Windows Credential Manager only | Password is stored and retrieved through `keyring` |
+| `sso` | None | Application relies on SAP/Windows SSO or a user-completed SAP login |
+
+Passwords are not stored in:
+- `profiles.json`
+- `batches.json`
+- `settings.json`
+- `execution_history.json`
+- local debug logs
+- generated Excel/PDF/screenshot files
+
+Credential identifiers use a deterministic service-name pattern:
+
+```text
+sap-automation/<profile-name>
+```
+
+## 3. Managed Local Storage
+
+Storage root:
+
+```text
+%LOCALAPPDATA%\SAP Automation\
+```
+
+Current managed files and folders:
+- `config\profiles.json`
+- `config\batches.json`
+- `config\settings.json`
+- `config\execution_history.json`
+- `exports\excel\`
+- `exports\pdf\`
+- `exports\screenshots\`
+- `logs\`
+- `temp\`
+
+What each area contains:
+- `config\`: non-secret metadata only
+- `exports\`: generated monitoring outputs
+- `logs\`: rotating local support logs
+- `temp\`: runtime temporary material
+
+## 4. What Data Is Generated and Where It Goes
+
+Generated artifacts:
+- Excel exports from `SM50` or `SM51`
+- screenshots of the SAP window
+- optional single-run PDF reports
+- batch PDF reports
+
+Purpose of those files:
+- give the operator evidence of the monitoring transaction results
+- preserve local artifacts for review, attachment to internal workflows, or later deletion
+
+Current movement behavior:
+- report content is not sent back to SAP
+- report content is not automatically emailed, uploaded, synced, or transferred out by the application
+- only audit metadata is intended to move centrally, through the client's Windows logging/forwarding environment
+
+## 5. Viewing and Deletion
+
+Viewing:
+- exports can be opened from the Files screen or with standard Windows applications
+- execution history is viewed in the History screen
+
+Deletion:
+- exports can be deleted from the Files screen
+- history entries can be deleted from the History screen
+- profiles can be deleted from the Connection screen
+- stored credentials can be deleted when deleting a profile or changing away from `stored_credential`
+- retention cleanup deletes expired local exports, history entries, and debug logs
+
+## 6. Retention
+
+Current defaults:
+- exports: 30 days
+- execution history: 90 days
+- local debug logs: 30 days
+
+Current controls:
+- retention values are configurable in the Settings screen
+- manual cleanup can be triggered from Settings
+- scheduled cleanup runs daily at `03:00` through APScheduler
+
+## 7. Audit Logging
+
+### 7.1 Local Support Logging
+
+Support logs are written to rotating files under:
+
+```text
+%LOCALAPPDATA%\SAP Automation\logs\
+```
+
+These logs are for operational troubleshooting and are separate from the Windows Event Log audit stream.
+
+### 7.2 Windows Event Log
+
+When enabled and available, the application writes structured audit payloads to:
+- Windows Event Log
+- log name: `Application`
+- source: `SAP Automation`
+
+Current audit payload fields:
+- `timestamp`
+- `user`
+- `action`
+- `target`
+- `result`
+- optional `file_path`
+- optional `details`
+
+### 7.3 Current Audit Event Catalog
+
+The application currently emits these event types:
+
+| Action | Meaning |
+|--------|---------|
+| `app_start` | application startup |
+| `app_stop` | application shutdown |
+| `sap_connect_start` | SAP connection attempt started |
+| `sap_connect_end` | SAP connection finished with success, partial, or failure |
+| `profile_save` | profile metadata saved |
+| `profile_delete` | profile metadata deleted |
+| `credential_store` | credential saved to Windows Credential Manager |
+| `credential_delete` | credential deleted from Windows Credential Manager |
+| `transaction_start` | single transaction started |
+| `transaction_end` | single transaction finished |
+| `batch_start` | batch execution started |
+| `batch_end` | batch execution finished |
+| `export_created` | Excel, PDF, batch PDF, or screenshot created |
+| `artifact_delete` | export file deleted |
+| `history_delete` | history row deleted |
+| `settings_change` | settings saved |
+| `retention_cleanup` | cleanup job completed |
+
+### 7.4 Audit Boundaries
+
+What the application audits:
+- its own automated actions
+- local artifact creation/deletion
+- connection attempts and execution results
+
+What the application does not fully audit:
+- every manual action a user performs inside SAP GUI after login
+- SAP-side authorization decisions
+- SAP server-side business or security events
+
+Those remain SAP and client-environment responsibilities.
+
+## 8. Client Assurance Wording
 
 ### Will log retention and storage satisfy IRAP requirements?
 
-Yes, in the implemented target design, security-relevant audit events are written to Windows Event Log and can be retained centrally through the client's Windows Event Forwarding or SIEM controls for at least 18 months. Local debug logs are short-lived and rotated separately for support purposes.
+Recommended answer:
 
-Important note:
-- Central retention still depends on the client's Windows logging and SIEM configuration.
-- If central forwarding is not configured, the application can still run, but the organisation should not claim that IRAP-aligned retention is fully satisfied.
+The application supports an IRAP-aligned operating model for logging, but IRAP alignment depends on the full client environment, not the application alone.
+
+What the application does:
+- writes security-relevant events to Windows Event Log
+- separates local support logs from the audit stream
+- avoids storing passwords in application files
+
+What the client environment still has to do:
+- collect Windows Event Logs centrally if required
+- retain them according to the client's policy and ASD/ISM obligations
+- protect, monitor, and review those centrally retained logs
+
+Important wording note:
+- do not describe the application as `IRAP certified`
+- describe it as supporting an `IRAP-aligned operating model`
+- current ASD system monitoring guidance should be checked by the client for final retention obligations; this application provides the audit events but does not enforce central retention policy
 
 ### How is the data stored, viewed, moved, and deleted?
 
-Storage:
-- SAP passwords are stored only in Windows Credential Manager.
-- App metadata such as profiles, batches, settings, and execution history are stored under `%LOCALAPPDATA%\SAP Automation\config\`.
-- Generated Excel, PDF, and screenshot outputs are stored under `%LOCALAPPDATA%\SAP Automation\exports\`.
+Recommended answer:
 
-Viewing:
-- Exported files are viewed through the Files screen in the app or by opening them with standard Windows applications.
-- Execution history is viewed through the History screen in the app.
+Secrets are stored only in Windows Credential Manager. Application metadata is stored locally under `%LOCALAPPDATA%\SAP Automation\config\`. Generated monitoring outputs are stored locally under `%LOCALAPPDATA%\SAP Automation\exports\`. Report content is viewed locally, is not automatically transferred out by the application, and can be deleted manually or through retention cleanup.
 
-Movement:
-- Audit logs move centrally through Windows Event Log forwarding or the client SIEM pipeline.
-- Report files are kept local by default and are not automatically uploaded elsewhere by the application.
+### Does this require new software packages? How will this be managed and maintained?
 
-Deletion:
-- Users can delete exported files from the Files screen.
-- Users can delete execution history rows from the History screen.
-- Users can delete saved profiles and optionally remove the related stored credential.
-- A retention cleanup job removes expired local exports, local history, and local debug logs based on configured retention windows.
+Recommended answer:
 
-## Managed Storage Layout
+End users need SAP GUI for Windows and the packaged SAP Automation executable. They do not need Python or separate library installs. Runtime dependencies are bundled inside the packaged EXE and are maintained through centrally controlled releases, keyring smoke-test validation, checksums, and regular dependency review.
 
-- `%LOCALAPPDATA%\SAP Automation\config\profiles.json`
-- `%LOCALAPPDATA%\SAP Automation\config\batches.json`
-- `%LOCALAPPDATA%\SAP Automation\config\settings.json`
-- `%LOCALAPPDATA%\SAP Automation\config\execution_history.json`
-- `%LOCALAPPDATA%\SAP Automation\exports\excel\`
-- `%LOCALAPPDATA%\SAP Automation\exports\pdf\`
-- `%LOCALAPPDATA%\SAP Automation\exports\screenshots\`
-- `%LOCALAPPDATA%\SAP Automation\logs\`
+## 9. Client-Environment Dependencies
 
-## Retention Defaults
+The security posture described above assumes:
+- SAP GUI scripting is enabled on the workstation and in SAP
+- the user can access Windows Credential Manager
+- the user can write to Windows Event Log, or the configured event source can be used successfully
+- `%LOCALAPPDATA%` is writable
+- Windows Event Forwarding or SIEM collection is provided by the client if central retention is required
 
-- Exports: 30 days
-- Execution history: 90 days
-- Local debug logs: 30 days
+## 10. Explicit Non-Features
 
-These values are configurable in the Settings screen.
+The current version does not:
+- use Office macros
+- rely on Excel VBA
+- automatically send reports externally
+- persist passwords to local JSON files
 
-## Software Packages and Maintenance
+## 11. External Guidance
 
-End-user prerequisites:
-- SAP GUI for Windows
-- Signed SAP Automation packaged application
-
-The packaged application bundles its Python runtime dependencies and does not require users to install Python packages separately. The maintained runtime set is:
-
-- `flet`
-- `pywin32`
-- `pandas`
-- `openpyxl`
-- `reportlab`
-- `keyring`
-- `Pillow`
-- `apscheduler`
-
-Maintenance approach:
-- Build and sign versioned Windows packages centrally
-- Keep dependency review on a regular patch cadence
-- Rebuild out of cycle for critical security fixes
-- Run the included `tools/keyring_smoke_test.py` release smoke test to verify the Windows keyring backend before distribution
-
-## SAP Credential Handling Note
-
-SAP's security guidance disables the historic practice of storing cleartext passwords inside SAP shortcut files. For that reason, this implementation keeps persistent secrets in Windows Credential Manager and uses SAP-supported connection startup without persisting the password to local app files or logs.
+Useful external references for client assurance wording:
+- IRAP overview: https://www.cyber.gov.au/business-government/protecting-devices-systems/assessment-evaluation-programs/irap
+- ASD Guidelines for system monitoring: https://www.cyber.gov.au/business-government/asds-cyber-security-frameworks/ism/cyber-security-guidelines/guidelines-for-system-monitoring

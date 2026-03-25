@@ -186,7 +186,7 @@ Use this draft to build a short client-facing PowerPoint. It is written for an a
 ## Optional Appendix Slide: Example Client Answers
 
 **Will log retention and storage satisfy IRAP requirements?**
-- Yes, in the target design, audit events are written to Windows Event Log and can be retained centrally through the client's existing log-forwarding and SIEM controls for at least 18 months.
+- The application supports an IRAP-aligned operating model by writing audit events to Windows Event Log, but central retention still depends on the client's log-forwarding, SIEM, and record-retention controls.
 
 **How is the data stored, viewed, moved, and deleted?**
 - Secrets are stored in Windows Credential Manager, app metadata is stored locally under `%LOCALAPPDATA%\\SAP Automation\\`, report files remain local by default, and local artifacts can be viewed or deleted through the app.

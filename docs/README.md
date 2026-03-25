@@ -1,46 +1,40 @@
-# SAP Automation Framework - Documentation
+# SAP Automation Documentation
 
-Welcome to the SAP Automation Framework documentation.
+This documentation set reflects the current application behavior as of March 24, 2026.
 
-## Documents
+The older high-level and low-level design documents were removed because they no longer matched the shipped application. This folder is now organized around current runtime behavior rather than legacy design intent.
 
-| Document | Description |
-|----------|-------------|
-| [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md) | Storage, retention, credential handling, and client assurance answers |
-| [Release Process](RELEASE_PROCESS.md) | Packaging workflow, smoke test, checksums, and release maintenance |
-| [Architecture](ARCHITECTURE.md) | System architecture, technology stack, component diagrams |
-| [High-Level Design](HIGH_LEVEL_DESIGN.md) | Module overview, design decisions, integration points |
-| [Low-Level Design](LOW_LEVEL_DESIGN.md) | Data structures, APIs, sequence diagrams, file layout |
+## Read This First
 
-## Current Guidance
+| Document | Purpose |
+|----------|---------|
+| [Current State and Limitations](CURRENT_STATE_AND_LIMITATIONS.md) | What works now, what was fixed, what is unsupported, and what still depends on the client environment |
+| [Architecture](ARCHITECTURE.md) | Current component layout, data flow, storage model, and external dependencies |
+| [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md) | Credentials, storage, audit events, retention, deletion, and client-assurance wording |
+| [Release Process](RELEASE_PROCESS.md) | Build, packaging, smoke test, maintenance cadence, and release-owner responsibilities |
+| [Client Presentation Draft](CLIENT_PRESENTATION_DRAFT.md) | Supporting presentation content for client discussions |
 
-Use [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md) as the source of truth for credential storage, managed paths, retention, and client assurance wording. Use [Release Process](RELEASE_PROCESS.md) as the source of truth for packaged builds and release checks. Older design documents still describe the pre-hardening storage model and should be treated as historical background until they are fully refreshed.
+## Current Product Summary
 
-## Quick Start
+SAP Automation is a Windows desktop application for:
+- connecting to SAP GUI through configured SAP Logon entries
+- running monitoring transactions `SM50` and `SM51`
+- exporting local Excel, screenshot, and optional PDF outputs
+- creating scheduled batches
+- retaining data locally under `%LOCALAPPDATA%\SAP Automation\`
+- logging application audit events to Windows Event Log
 
-### Prerequisites
-- Windows 10/11
-- Python 3.10+
-- SAP GUI 7.70+ with Scripting enabled
+It is not currently:
+- an email notification platform
+- a general-purpose SAP extractor
+- a web application
+- a cross-platform application
 
-### Installation
-```bash
-pip install -r requirements.txt
-```
+## Source of Truth
 
-### Running
-```bash
-run_gui.bat
-```
-
-## Features Summary
-
-- **Dashboard**: Connect to SAP, run individual transactions
-- **Batches**: Create transaction batches with scheduling
-- **Reports**: Excel exports, PDF reports, screenshots
-- **Email**: Automated notifications on batch completion
-- **Scheduling**: Daily scheduled batch execution
-
-## Support
-
-For issues or questions, refer to the design documents or contact the development team.
+If a document conflicts with the code, the code is authoritative. The documents above were rewritten to match the current codebase, especially:
+- `src/gui/`
+- `src/core/`
+- `src/services/`
+- `src/transactions/`
+- `src/export/`

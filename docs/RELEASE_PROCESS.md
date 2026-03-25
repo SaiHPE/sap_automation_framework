@@ -1,49 +1,106 @@
-# Release Process
+# Release Process and Support Lifecycle
 
-This document defines the release process for packaged SAP Automation builds.
+This document defines the current packaging, release, and maintenance model for SAP Automation as of March 24, 2026.
 
-## Release Outputs
+## 1. Deployment Model
 
-Each release build produces:
+Expected client deployment:
+- SAP GUI for Windows installed on the client machine
+- packaged `SAP_Automation.exe` provided by the release owner
+- optional `SAP_Automation_KeyringSmoke.exe` for environment validation
+
+End users do not need:
+- Python
+- `pip`
+- separate library installs
+- Office macros
+
+## 2. Release Outputs
+
+Each packaged build produces:
 - `dist\SAP_Automation.exe`
 - `dist\SAP_Automation_KeyringSmoke.exe`
 - `dist\SHA256SUMS.txt`
 
-## Build Workflow
+## 3. Build Workflow
 
-Run the standard release script:
+Run the standard packaging script:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build_release.ps1
 ```
 
-The script performs these steps:
-1. Removes stale `build/` and `dist/` output.
-2. Builds the main desktop executable from `SAP_Automation.spec`.
-3. Builds the one-file keyring smoke-test executable.
-4. Executes the packaged keyring smoke test to confirm the bundled EXE still resolves the Windows Credential Manager backend.
-5. Generates SHA-256 checksums for packaged executables.
+The script:
+1. removes stale `build\` and `dist\` output
+2. builds the main executable from `SAP_Automation.spec`
+3. builds the keyring smoke-test executable
+4. runs the packaged keyring smoke test
+5. writes SHA-256 checksums for the EXE files
 
-## Release Checks
+## 4. Smoke Test
 
-Before distributing a build:
-- Verify the packaged keyring smoke test returns `result=ok`.
-- Confirm SAP GUI is the only external runtime prerequisite.
-- Confirm `%LOCALAPPDATA%\SAP Automation\` is used for config, exports, and logs.
-- Confirm no passwords appear in JSON files, logs, or history records.
-- Confirm Windows Event Log auditing is enabled unless the client explicitly accepts a reduced posture.
+The smoke test is implemented in `tools\keyring_smoke_test.py`.
 
-## Code Signing
+What it verifies:
+- a usable keyring backend is available
+- password write succeeds
+- password read succeeds
+- password delete succeeds
 
-Code signing is required before client distribution, but it is environment-specific and is not automated by the repository.
+Required successful output:
+
+```text
+result=ok
+```
+
+## 5. Release Validation Checklist
+
+Before distributing a client build:
+- confirm the packaged keyring smoke test returns `result=ok`
+- confirm `%LOCALAPPDATA%\SAP Automation\` is being used for config, exports, logs, and temp storage
+- confirm no passwords are written to JSON files, history, or debug logs
+- confirm Windows Event Log auditing works when enabled
+- confirm supported transactions `SM50` and `SM51` run correctly in the target environment
+- confirm the packaged EXE starts without Python installed on the target machine
+
+## 6. Code Signing
+
+Code signing is required before client distribution, but it is not automated by this repository.
 
 Release owners should:
-1. Sign `dist\SAP_Automation.exe`.
-2. Sign `dist\SAP_Automation_KeyringSmoke.exe` if it will be shared outside the build team.
-3. Recompute and redistribute checksums if signing changes the binaries.
+1. sign `dist\SAP_Automation.exe`
+2. sign `dist\SAP_Automation_KeyringSmoke.exe` if it will be shared externally
+3. regenerate checksums after signing if the binaries change
 
-## Maintenance Cadence
+## 7. Support Lifecycle
 
-- Review runtime dependencies at least quarterly.
-- Rebuild out of cycle for critical or actively exploited vulnerabilities.
-- Re-run the packaged smoke test on the target packaging environment before each client release.
+Current maintenance approach:
+- central packaged releases rather than endpoint package management
+- quarterly runtime dependency review
+- out-of-cycle rebuilds for critical or actively exploited vulnerabilities
+- per-release packaging and smoke-test validation
+
+This repository does not currently implement:
+- automatic self-update
+- endpoint patch orchestration
+- automatic code signing
+
+## 8. Runtime Dependency Set
+
+Current maintained runtime dependencies:
+- `flet`
+- `pywin32`
+- `pandas`
+- `openpyxl`
+- `reportlab`
+- `keyring`
+- `Pillow`
+- `apscheduler`
+
+## 9. Source-Based Development Notes
+
+For developers only:
+- install dependencies with `pip install -r requirements.txt`
+- run from source with `python src\gui\app.py`
+
+`run_gui.bat` exists as a developer convenience script, but it is not the recommended client deployment mechanism.

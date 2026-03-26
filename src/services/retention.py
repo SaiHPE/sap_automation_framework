@@ -33,7 +33,7 @@ def _delete_files_older_than(root: Path, days: int) -> int:
     return removed
 
 
-def run_retention_cleanup(settings: Settings = None) -> dict:
+def run_retention_cleanup(settings: Settings = None, trigger_mode: str = "manual") -> dict:
     """Run local retention cleanup and return a small summary."""
     settings = settings or load_settings()
 
@@ -50,8 +50,8 @@ def run_retention_cleanup(settings: Settings = None) -> dict:
     logger.info("Retention cleanup complete: %s", summary)
     audit_event(
         action="retention_cleanup",
-        target="local_storage",
         result="success",
+        trigger_mode=trigger_mode,
         details=summary,
     )
     return summary

@@ -49,8 +49,19 @@ def export_to_excel(data: Union[pd.DataFrame, list, dict],
         output_path.parent.mkdir(parents=True, exist_ok=True)
     
     # Export
-    df.to_excel(output_path, sheet_name=sheet_name, index=False)
+    try:
+        df.to_excel(output_path, sheet_name=sheet_name, index=False)
+    except Exception as ex:
+        audit_event(
+            "export_created",
+            "failure",
+            artifact_type="excel",
+            file_path=str(output_path),
+            details={"error": str(ex)[:240]},
+        )
+        raise
+
     logger.info(f"Exported to Excel: {output_path}")
-    audit_event("export_created", "excel", "success", file_path=str(output_path))
+    audit_event("export_created", "success", artifact_type="excel", file_path=str(output_path))
     
     return output_path

@@ -21,6 +21,7 @@ class AppState:
     sap_connected: bool = False
     current_user: str = ""
     active_connection: Dict[str, Any] = field(default_factory=dict)
+    audit_session_id: str = ""
 
     # Profiles (loaded on init)
     profiles: List[Dict] = field(default_factory=list)

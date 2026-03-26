@@ -472,3 +472,37 @@ def get_first_session(win32com_client):
     except Exception:
         logger.debug("Failed to read SAP GUI sessions", exc_info=True)
     return None
+
+
+def get_session_connection_context(session, selected: Optional[Dict] = None) -> Dict:
+    """Resolve the best available connection metadata for a live SAP session."""
+    if selected:
+        return dict(selected)
+
+    if not session:
+        return {}
+
+    info = _safe_getattr(session, "Info")
+    parent = _safe_getattr(session, "Parent")
+
+    system_name = (_safe_getattr(info, "SystemName", "") or "").strip()
+    description = (_safe_getattr(parent, "Description", "") or "").strip()
+    connection_string = (_safe_getattr(parent, "ConnectionString", "") or "").strip()
+
+    connection = None
+    if system_name:
+        connection = get_connection_by_sid(system_name)
+    if not connection and description:
+        connection = get_connection_by_value(description)
+
+    if connection:
+        return dict(connection)
+
+    fallback_id = description or system_name or connection_string
+    return {
+        "id": fallback_id,
+        "name": description or system_name or "SAP system",
+        "sid": system_name,
+        "server": connection_string,
+        "uuid": "",
+    }

@@ -342,12 +342,23 @@ class FilesView(ft.Container):
                 if file_path.exists():
                     file_path.unlink()
                 clear_artifact_references(file_path)
-                audit_event("artifact_delete", self.current_folder, "success", file_path=str(file_path))
+                audit_event(
+                    "artifact_delete",
+                    "success",
+                    artifact_type=self.current_folder,
+                    file_path=str(file_path),
+                )
                 self._set_local_status(f"Deleted {file_path.name}", "success")
                 self._refresh_files()
             except Exception as ex:
                 logger.error(f"Failed to delete file: {ex}")
-                audit_event("artifact_delete", self.current_folder, "failure", file_path=str(file_path))
+                audit_event(
+                    "artifact_delete",
+                    "failure",
+                    artifact_type=self.current_folder,
+                    file_path=str(file_path),
+                    details={"error": str(ex)[:240]},
+                )
                 self._set_local_status("Cannot delete file", "error")
             self._page.update()
 

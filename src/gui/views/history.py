@@ -238,11 +238,11 @@ class HistoryView(ft.Container):
 
         def handle_delete():
             if delete_history_entry(entry_id):
-                audit_event("history_delete", entry_id, "success")
+                audit_event("history_delete", "success", details={"history_entry_id": entry_id})
                 self._set_local_status("History entry deleted", "success")
                 self.state.notify_history_update()
             else:
-                audit_event("history_delete", entry_id, "failure")
+                audit_event("history_delete", "failure", details={"history_entry_id": entry_id})
                 self._set_local_status("Could not delete history entry", "error")
                 self._page.update()
 

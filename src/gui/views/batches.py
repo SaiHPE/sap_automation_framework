@@ -481,7 +481,13 @@ class BatchesView(ft.Container):
 
                 logger.info(f"Starting batch runner for: {name}")
                 selected_connection = self.state.active_connection if self.state.sap_connected else None
-                result = run_batch(name, session=None, selected_connection=selected_connection)
+                result = run_batch(
+                    name,
+                    session=None,
+                    selected_connection=selected_connection,
+                    trigger_mode="manual",
+                    audit_session_id=self.state.audit_session_id,
+                )
                 logger.info(f"Batch completed with status: {result.status}")
 
                 if result.status == "success":

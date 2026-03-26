@@ -87,6 +87,12 @@ def capture_sap_window(output_path: Optional[Path] = None,
     
     if not hwnd:
         logger.warning("SAP window not found")
+        audit_event(
+            "export_created",
+            "failure",
+            artifact_type="screenshot",
+            details={"reason": "sap_window_not_found"},
+        )
         return None
     
     try:
@@ -165,7 +171,7 @@ def capture_sap_window(output_path: Optional[Path] = None,
         # Save
         img.save(output_path)
         logger.info(f"Screenshot saved: {output_path}")
-        audit_event("export_created", "screenshot", "success", file_path=str(output_path))
+        audit_event("export_created", "success", artifact_type="screenshot", file_path=str(output_path))
         
         return output_path
         
@@ -217,9 +223,15 @@ def capture_window_bringtofront(hwnd, output_path: Optional[Path] = None,
         
         img.save(output_path)
         logger.info(f"Screenshot saved (fallback): {output_path}")
-        audit_event("export_created", "screenshot", "success", file_path=str(output_path))
+        audit_event("export_created", "success", artifact_type="screenshot", file_path=str(output_path))
         return output_path
         
     except Exception as e:
         logger.error(f"Fallback screenshot failed: {e}")
+        audit_event(
+            "export_created",
+            "failure",
+            artifact_type="screenshot",
+            details={"error": str(e)[:240]},
+        )
         return None

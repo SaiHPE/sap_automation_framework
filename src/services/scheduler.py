@@ -43,6 +43,7 @@ def start_scheduler():
     scheduler.add_job(
         run_retention_cleanup,
         CronTrigger(hour=3, minute=0),
+        kwargs={"trigger_mode": "scheduled"},
         id="retention_cleanup",
         name="Retention Cleanup",
         replace_existing=True,
@@ -161,7 +162,7 @@ def _run_scheduled_batch(batch_name: str):
         logger.warning("No SAP session available for scheduled batch")
     
     # Run the batch
-    result = run_batch(batch_name, session=session)
+    result = run_batch(batch_name, session=session, trigger_mode="scheduled")
     
     if result.status == "failed":
         raise Exception(f"Batch failed: {result.error or 'Unknown error'}")

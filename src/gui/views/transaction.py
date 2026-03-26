@@ -10,7 +10,7 @@ from src.gui import hpe_colors as hpe
 from src.gui.components.common import InlineStatus, apply_panel_style, build_empty_state, build_section_header
 from src.gui.layout import DASHBOARD_BREAKPOINTS
 from src.services.history_service import add_history_entry
-from src.utils.audit import audit_event
+from src.utils.audit import audit_event, audit_scope, build_audit_context, create_operation_id
 
 logger = logging.getLogger(__name__)
 
@@ -269,54 +269,88 @@ class TransactionView(ft.Container):
             if current_user:
                 self.state.current_user = current_user
 
-            audit_event("transaction_start", tcode, "success", user=self.state.current_user)
+            operation_id = create_operation_id()
+            context = build_audit_context(
+                connection=self.state.active_connection,
+                sap_user=self.state.current_user,
+                audit_session_id=self.state.audit_session_id,
+                operation_id=operation_id,
+                transaction_code=tcode,
+                trigger_mode="manual",
+            )
 
-            session.StartTransaction(tcode)
+            with audit_scope(context):
+                audit_event("transaction_start", "started")
 
-            import time
+                session.StartTransaction(tcode)
 
-            time.sleep(2)
+                import time
 
-            if tcode == "SM50":
-                from src.transactions.sm50 import SM50Transaction
+                time.sleep(2)
 
-                excel_path = SM50Transaction.run(session)
-            elif tcode == "SM51":
-                from src.transactions.sm51 import SM51Transaction
+                if tcode == "SM50":
+                    from src.transactions.sm50 import SM50Transaction
 
-                excel_path = SM51Transaction.run(session)
-            elif tcode == "ST06":
-                from src.transactions.st06 import ST06Transaction
+                    excel_path = SM50Transaction.run(session)
+                elif tcode == "SM51":
+                    from src.transactions.sm51 import SM51Transaction
 
-                excel_path = ST06Transaction.run(session)
+                    excel_path = SM51Transaction.run(session)
+                elif tcode == "ST06":
+                    from src.transactions.st06 import ST06Transaction
 
-            if self.screenshot_check.value:
-                from src.core.screenshot import capture_sap_window
+                    excel_path = ST06Transaction.run(session)
 
-                screenshot_path = capture_sap_window(prefix=tcode)
+                if self.screenshot_check.value:
+                    from src.core.screenshot import capture_sap_window
 
-            if self.pdf_check.value and excel_path:
-                from src.export.pdf import create_report
-                import pandas as pd
+                    screenshot_path = capture_sap_window(prefix=tcode)
 
-                df = pd.read_excel(excel_path)
-                pdf_path = create_report(
-                    title=f"SAP {tcode} Report",
-                    data=df,
-                    prefix=tcode,
-                    screenshot_path=screenshot_path,
-                )
+                if self.pdf_check.value and excel_path:
+                    from src.export.pdf import create_report
+                    import pandas as pd
+
+                    df = pd.read_excel(excel_path)
+                    pdf_path = create_report(
+                        title=f"SAP {tcode} Report",
+                        data=df,
+                        prefix=tcode,
+                        screenshot_path=screenshot_path,
+                    )
 
             self._set_results(excel_path, screenshot_path, pdf_path)
             self._set_local_status(f"{tcode} completed successfully", hpe.HPE_GREEN, "success")
-            audit_event("transaction_end", tcode, "success", user=self.state.current_user)
+            audit_event(
+                "transaction_end",
+                "success",
+                **build_audit_context(
+                    connection=self.state.active_connection,
+                    sap_user=self.state.current_user,
+                    audit_session_id=self.state.audit_session_id,
+                    operation_id=operation_id,
+                    transaction_code=tcode,
+                    trigger_mode="manual",
+                ).to_payload(),
+            )
 
         except Exception as ex:
             logger.exception(f"Transaction {tcode} failed")
             error = str(ex)
             self._set_results(error=error)
             self._set_local_status(f"Run failed: {error[:80]}", hpe.ERROR, "error")
-            audit_event("transaction_end", tcode, "failure", user=self.state.current_user)
+            audit_event(
+                "transaction_end",
+                "failure",
+                **build_audit_context(
+                    connection=self.state.active_connection,
+                    sap_user=self.state.current_user,
+                    audit_session_id=self.state.audit_session_id,
+                    operation_id=locals().get("operation_id", ""),
+                    transaction_code=tcode,
+                    trigger_mode="manual",
+                ).to_payload(),
+                details={"error": error[:240]},
+            )
         finally:
             try:
                 if pythoncom:

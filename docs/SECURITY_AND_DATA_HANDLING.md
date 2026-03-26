@@ -128,12 +128,30 @@ When enabled and available, the application writes structured audit payloads to:
 
 Current audit payload fields:
 - `timestamp`
-- `user`
 - `action`
-- `target`
 - `result`
+- `operator_user`
+- optional `sap_user`
+- optional `system_name`
+- optional `system_sid`
+- optional `system_host`
+- optional `connection_id`
+- optional `audit_session_id`
+- optional `operation_id`
+- optional `transaction_code`
+- optional `batch_name`
+- optional `artifact_type`
 - optional `file_path`
+- optional `trigger_mode`
 - optional `details`
+
+Additional audit notes:
+- the native Windows event user is populated from the operator SID when available
+- `operator_user` identifies the Windows account running the app
+- `sap_user` identifies the authenticated SAP session user when the event is SAP-scoped
+- `audit_session_id` correlates one connected SAP session
+- `operation_id` correlates one interactive transaction run or one batch execution
+- the JSON payload remains in Windows Event Log event data; Elastic fielded search requires decoding that JSON downstream
 
 ### 7.3 Current Audit Event Catalog
 
@@ -153,11 +171,13 @@ The application currently emits these event types:
 | `transaction_end` | single transaction finished |
 | `batch_start` | batch execution started |
 | `batch_end` | batch execution finished |
-| `export_created` | Excel, PDF, batch PDF, or screenshot created |
+| `export_created` | Excel, PDF, batch PDF, or screenshot succeeded or failed |
 | `artifact_delete` | export file deleted |
 | `history_delete` | history row deleted |
 | `settings_change` | settings saved |
 | `retention_cleanup` | cleanup job completed |
+
+Elastic parsing guidance for `winlog.event_data.param1` is documented in [ELASTIC_PARSE_GUIDE.md](ELASTIC_PARSE_GUIDE.md).
 
 ### 7.4 Audit Boundaries
 

@@ -11,6 +11,7 @@ The older high-level and low-level design documents were removed because they no
 | [Current State and Limitations](CURRENT_STATE_AND_LIMITATIONS.md) | What works now, what was fixed, what is unsupported, and what still depends on the client environment |
 | [Architecture](ARCHITECTURE.md) | Current component layout, data flow, storage model, and external dependencies |
 | [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md) | Credentials, storage, audit events, retention, deletion, and client-assurance wording |
+| [Elastic Parse Guide](ELASTIC_PARSE_GUIDE.md) | Recommended Filebeat / Elastic decoding for Windows Event Log audit payloads |
 | [Release Process](RELEASE_PROCESS.md) | Build, packaging, smoke test, maintenance cadence, and release-owner responsibilities |
 | [Client Presentation Draft](CLIENT_PRESENTATION_DRAFT.md) | Supporting presentation content for client discussions |
 
@@ -18,7 +19,7 @@ The older high-level and low-level design documents were removed because they no
 
 SAP Automation is a Windows desktop application for:
 - connecting to SAP GUI through configured SAP Logon entries
-- running monitoring transactions `SM50` and `SM51`
+- running monitoring transactions `SM50`, `SM51`, and `ST06`
 - exporting local Excel, screenshot, and optional PDF outputs
 - creating scheduled batches
 - retaining data locally under `%LOCALAPPDATA%\SAP Automation\`

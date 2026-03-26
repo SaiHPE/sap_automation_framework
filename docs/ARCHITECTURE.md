@@ -179,6 +179,7 @@ Not part of the current runtime architecture:
 `src/utils/audit.py`
 - structured audit payloads
 - Windows Event Log integration
+- operator SID resolution and scoped audit correlation
 
 `src/utils/logging_config.py`
 - rotating local debug log configuration
@@ -238,7 +239,7 @@ User selects profile/system
   -> Otherwise app opens the selected SAP Logon entry with OpenConnection(...)
   -> Manual/stored modes populate login fields when the SAP login screen is present
   -> App polls for a logged-in session until timeout
-  -> App stores only connection metadata in state
+  -> App stores connection metadata and an audit_session_id in state
 ```
 
 Operational note:
@@ -251,12 +252,13 @@ Operational note:
 ```text
 User clicks Run Transaction
   -> TransactionView reacquires a fresh SAP session in the current thread
+  -> operation_id is created for the run
   -> session.StartTransaction(tcode)
   -> transaction handler exports Excel
   -> screenshot capture runs if enabled
   -> PDF generation runs if enabled
   -> history entry is written
-  -> audit events are emitted
+  -> audit events are emitted with inherited session/system/run context
 ```
 
 ### 7.3 Batch Flow
@@ -268,7 +270,9 @@ User saves batch
 
 Manual Run Now / scheduled trigger
   -> batch_runner reacquires SAP session
+  -> operation_id is created for the batch run
   -> each transaction is executed in sequence
+  -> per-transaction audit events are emitted inside the batch scope
   -> screenshots and Excel outputs collected
   -> consolidated batch PDF generated
   -> history updated
@@ -280,8 +284,10 @@ Manual Run Now / scheduled trigger
 ```text
 Application action
   -> src/utils/audit.py builds structured JSON payload
+  -> operator SID is attached to the Windows Event Log write
   -> local logger writes support log line
   -> Windows Event Log write occurs when enabled and available
+  -> Filebeat / Elastic can decode event_data.param1 into sap_audit.* fields
   -> client environment may forward Windows Event Log events centrally
 ```
 

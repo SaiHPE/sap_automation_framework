@@ -31,7 +31,7 @@ from src.core.sap_utils import (
 from src.gui import hpe_colors as hpe
 from src.gui.components.common import InlineStatus, apply_panel_style, build_section_header, show_confirm_dialog
 from src.gui.layout import DESKTOP_BREAKPOINTS
-from src.utils.audit import audit_event
+from src.utils.audit import audit_event, build_audit_context, create_audit_session_id
 from src.utils.constants import SAP_CONNECT_TIMEOUT
 
 logger = logging.getLogger(__name__)
@@ -302,13 +302,14 @@ class ConnectionView(ft.Container):
         except Exception:
             logger.debug("Failed to collect SAP diagnostics during %s", context, exc_info=True)
 
-    def _attach_session(self, session, user: str, selected_connection: Dict):
+    def _attach_session(self, session, user: str, selected_connection: Dict, audit_session_id: str):
         """Store the SAP session in shared state and update UI."""
         resolved_user = self._resolved_user_label(user)
         self.state.session = None
         self.state.sap_connected = True
         self.state.current_user = resolved_user
         self.state.active_connection = dict(selected_connection or {})
+        self.state.audit_session_id = audit_session_id or create_audit_session_id()
         self._update_indicator(True, resolved_user)
         self._set_local_status(
             f"Connected to {selected_connection['name']} as {resolved_user}",
@@ -317,7 +318,16 @@ class ConnectionView(ft.Container):
         )
         self.state.show_progress(False)
         self.state.notify_connect()
-        audit_event("sap_connect_end", selected_connection["name"], "success", user=resolved_user)
+        audit_event(
+            "sap_connect_end",
+            "success",
+            **build_audit_context(
+                connection=selected_connection,
+                sap_user=resolved_user,
+                audit_session_id=self.state.audit_session_id,
+                trigger_mode="manual",
+            ).to_payload(),
+        )
         self._page.update()
 
     def _clear_connection_state(self):
@@ -326,6 +336,7 @@ class ConnectionView(ft.Container):
         self.state.sap_connected = False
         self.state.current_user = ""
         self.state.active_connection = {}
+        self.state.audit_session_id = ""
         self.state.notify_connect()
 
     def _wait_for_connection_session(self, connection, timeout: int = 30):
@@ -434,12 +445,13 @@ class ConnectionView(ft.Container):
         try:
             import win32com.client
 
+            connect_audit_session_id = create_audit_session_id()
             app = get_running_application(win32com.client)
             matching_connection = None
             if app:
                 session, user = self._find_matching_session(app, selected_connection, require_user=True)
                 if session and user:
-                    self._attach_session(session, user, selected_connection)
+                    self._attach_session(session, user, selected_connection, connect_audit_session_id)
                     return
                 matching_connection = self._find_matching_connection(app, selected_connection)
 
@@ -455,7 +467,17 @@ class ConnectionView(ft.Container):
                     self._set_local_status(f"Stored credentials unavailable: {reason}", hpe.ERROR, "error")
                     self._clear_connection_state()
                     self._update_indicator(False)
-                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    audit_event(
+                        "sap_connect_end",
+                        "failure",
+                        **build_audit_context(
+                            connection=selected_connection,
+                            sap_user=username,
+                            audit_session_id=connect_audit_session_id,
+                            trigger_mode="manual",
+                        ).to_payload(),
+                        details={"reason": reason},
+                    )
                     return
 
                 password = get_password(self._current_credential_ref()) or ""
@@ -463,7 +485,17 @@ class ConnectionView(ft.Container):
                     self._set_local_status("No stored credential found for this profile", hpe.ERROR, "error")
                     self._clear_connection_state()
                     self._update_indicator(False)
-                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    audit_event(
+                        "sap_connect_end",
+                        "failure",
+                        **build_audit_context(
+                            connection=selected_connection,
+                            sap_user=username,
+                            audit_session_id=connect_audit_session_id,
+                            trigger_mode="manual",
+                        ).to_payload(),
+                        details={"reason": "no_stored_credential"},
+                    )
                     return
             elif auth_mode == AUTH_MODE_MANUAL:
                 password = self.password_field.value or ""
@@ -472,7 +504,16 @@ class ConnectionView(ft.Container):
                 client or username or password
             )
 
-            audit_event("sap_connect_start", selected_connection["name"], "success", user=username)
+            audit_event(
+                "sap_connect_start",
+                "started",
+                **build_audit_context(
+                    connection=selected_connection,
+                    sap_user=username,
+                    audit_session_id=connect_audit_session_id,
+                    trigger_mode="manual",
+                ).to_payload(),
+            )
 
             app = app or ensure_running_application(win32com.client)
             if not app:
@@ -483,7 +524,17 @@ class ConnectionView(ft.Container):
                 )
                 self._clear_connection_state()
                 self._update_indicator(False)
-                audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                audit_event(
+                    "sap_connect_end",
+                    "failure",
+                    **build_audit_context(
+                        connection=selected_connection,
+                        sap_user=username,
+                        audit_session_id=connect_audit_session_id,
+                        trigger_mode="manual",
+                    ).to_payload(),
+                    details={"reason": "sap_gui_unavailable"},
+                )
                 return
 
             matching_connection = matching_connection or self._find_matching_connection(app, selected_connection)
@@ -494,7 +545,17 @@ class ConnectionView(ft.Container):
                     self._set_local_status(f"SAP connection failed: {str(ex)[:120]}", hpe.ERROR, "error")
                     self._clear_connection_state()
                     self._update_indicator(False)
-                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    audit_event(
+                        "sap_connect_end",
+                        "failure",
+                        **build_audit_context(
+                            connection=selected_connection,
+                            sap_user=username,
+                            audit_session_id=connect_audit_session_id,
+                            trigger_mode="manual",
+                        ).to_payload(),
+                        details={"error": str(ex)[:240]},
+                    )
                     return
 
                 self._set_local_status(
@@ -535,7 +596,17 @@ class ConnectionView(ft.Container):
                     self._set_local_status(f"SAP login failed: {str(ex)[:120]}", hpe.ERROR, "error")
                     self._clear_connection_state()
                     self._update_indicator(False)
-                    audit_event("sap_connect_end", selected_connection["name"], "failure", user=username)
+                    audit_event(
+                        "sap_connect_end",
+                        "failure",
+                        **build_audit_context(
+                            connection=selected_connection,
+                            sap_user=username,
+                            audit_session_id=connect_audit_session_id,
+                            trigger_mode="manual",
+                        ).to_payload(),
+                        details={"error": str(ex)[:240]},
+                    )
                     return
 
             start_time = time.time()
@@ -544,7 +615,7 @@ class ConnectionView(ft.Container):
                 try:
                     session, user = self._find_session_in_connection(matching_connection, require_user=True)
                     if session:
-                        self._attach_session(session, user, selected_connection)
+                        self._attach_session(session, user, selected_connection, connect_audit_session_id)
                         return
                 except Exception:
                     logger.debug("Waiting for direct SAP connection session", exc_info=True)
@@ -553,7 +624,7 @@ class ConnectionView(ft.Container):
                     app = get_running_application(win32com.client) or app
                     session, user = self._find_matching_session(app, selected_connection, require_user=True)
                     if session:
-                        self._attach_session(session, user, selected_connection)
+                        self._attach_session(session, user, selected_connection, connect_audit_session_id)
                         return
                 except Exception:
                     logger.debug("Waiting for SAP login", exc_info=True)
@@ -575,14 +646,36 @@ class ConnectionView(ft.Container):
             self._set_local_status(timeout_message, hpe.WARNING, "warning")
             self._clear_connection_state()
             self._update_indicator(False)
-            audit_event("sap_connect_end", selected_connection["name"], "partial", user=username)
+            audit_event(
+                "sap_connect_end",
+                "partial",
+                **build_audit_context(
+                    connection=selected_connection,
+                    sap_user=username,
+                    audit_session_id=connect_audit_session_id,
+                    trigger_mode="manual",
+                ).to_payload(),
+                details={"reason": timeout_message},
+            )
 
         except Exception as ex:
             logger.exception("SAP connect flow failed")
             self._set_local_status(f"Error: {str(ex)[:80]}", hpe.ERROR, "error")
             self._clear_connection_state()
             self._update_indicator(False)
-            audit_event("sap_connect_end", selected_connection["name"], "failure", user=self.state.current_user)
+            fallback_user = self.state.current_user or (username if "username" in locals() else "")
+            fallback_session_id = connect_audit_session_id if "connect_audit_session_id" in locals() else ""
+            audit_event(
+                "sap_connect_end",
+                "failure",
+                **build_audit_context(
+                    connection=selected_connection,
+                    sap_user=fallback_user,
+                    audit_session_id=fallback_session_id,
+                    trigger_mode="manual",
+                ).to_payload(),
+                details={"error": str(ex)[:240]},
+            )
         finally:
             self.connect_btn.disabled = False
             self.state.show_progress(False)
@@ -675,7 +768,7 @@ class ConnectionView(ft.Container):
             existing_password = get_password(credential_ref)
             if password:
                 store_password(credential_ref, password)
-                audit_event("credential_store", name, "success", user=username)
+                audit_event("credential_store", "success", sap_user=username)
             elif not existing_password:
                 self._set_local_status("Enter a password to store securely", hpe.ERROR, "error")
                 return
@@ -683,9 +776,8 @@ class ConnectionView(ft.Container):
             deleted = delete_password(previous_profile["credential_ref"])
             audit_event(
                 "credential_delete",
-                previous_profile["name"],
                 "success" if deleted else "warning",
-                user=previous_profile.get("user", ""),
+                sap_user=previous_profile.get("user", ""),
             )
 
         profile = Profile(
@@ -711,7 +803,7 @@ class ConnectionView(ft.Container):
         self._apply_auth_mode_ui()
         self._refresh_selected_system_summary()
         self._set_local_status(f"Profile '{name}' saved", hpe.HPE_GREEN, "success")
-        audit_event("profile_save", name, "success", user=username)
+        audit_event("profile_save", "success", sap_user=username)
         self._page.update()
 
     def _on_delete_profile(self, e):
@@ -732,13 +824,12 @@ class ConnectionView(ft.Container):
                 deleted_credential = delete_password(profile.get("credential_ref", ""))
                 audit_event(
                     "credential_delete",
-                    profile["name"],
                     "success" if deleted_credential else "warning",
-                    user=profile.get("user", ""),
+                    sap_user=profile.get("user", ""),
                 )
 
             delete_profile(profile["name"])
-            audit_event("profile_delete", profile["name"], "success", user=profile.get("user", ""))
+            audit_event("profile_delete", "success", sap_user=profile.get("user", ""))
             self._loaded_profile = None
             self._update_profiles_state()
             self.profile_dropdown.value = None

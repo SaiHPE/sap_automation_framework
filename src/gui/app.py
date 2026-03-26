@@ -42,7 +42,7 @@ logger = setup_logging(__name__, settings=settings, console=True)
 
 def _audit_shutdown():
     """Emit an application shutdown audit event."""
-    audit_event("app_stop", "application", "success")
+    audit_event("app_stop", "success")
 
 
 atexit.register(_audit_shutdown)
@@ -450,7 +450,7 @@ def main(page: ft.Page):
     sync_workspace_metrics()
 
     logger.info("SAP Automation GUI started")
-    audit_event("app_start", "application", "success")
+    audit_event("app_start", "success")
 
     if not state.keyring_status.get("available"):
         state.set_status(

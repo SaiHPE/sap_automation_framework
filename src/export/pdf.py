@@ -229,9 +229,20 @@ def create_report(title: str,
             section_label="Report",
         )
     
-    doc.build(elements)
+    try:
+        doc.build(elements)
+    except Exception as ex:
+        audit_event(
+            "export_created",
+            "failure",
+            artifact_type="pdf",
+            file_path=str(output_path),
+            details={"error": str(ex)[:240]},
+        )
+        raise
+
     logger.info(f"Created PDF report: {output_path}")
-    audit_event("export_created", "pdf", "success", file_path=str(output_path))
+    audit_event("export_created", "success", artifact_type="pdf", file_path=str(output_path))
     
     return output_path
 
@@ -349,8 +360,19 @@ def create_batch_report(batch_result) -> Path:
         
         elements.append(Spacer(1, 20))
     
-    doc.build(elements)
+    try:
+        doc.build(elements)
+    except Exception as ex:
+        audit_event(
+            "export_created",
+            "failure",
+            artifact_type="pdf_batch",
+            file_path=str(output_path),
+            details={"error": str(ex)[:240]},
+        )
+        raise
+
     logger.info(f"Created batch PDF report: {output_path}")
-    audit_event("export_created", "pdf_batch", "success", file_path=str(output_path))
+    audit_event("export_created", "success", artifact_type="pdf_batch", file_path=str(output_path))
     
     return output_path

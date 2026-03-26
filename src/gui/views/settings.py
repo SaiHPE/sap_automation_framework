@@ -238,13 +238,13 @@ class SettingsView(ft.Container):
 
         # Rebuild the full view so the health cards stay accurate without changing state interfaces.
         self._build()
-        audit_event("settings_change", "application_settings", "success")
+        audit_event("settings_change", "success")
         self._set_local_status("Settings saved", "success")
         self._page.update()
 
     def _on_cleanup(self, e):
         """Run a local retention cleanup immediately."""
-        summary = run_retention_cleanup(Settings.from_dict(self.state.settings))
+        summary = run_retention_cleanup(Settings.from_dict(self.state.settings), trigger_mode="manual")
         self._set_local_status(
             f"Cleanup complete: exports={summary['exports_removed']}, history={summary['history_removed']}, logs={summary['logs_removed']}",
             "success",

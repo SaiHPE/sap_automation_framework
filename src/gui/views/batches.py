@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 AVAILABLE_TRANSACTIONS = [
     ("SM50", "Work Process Overview"),
     ("SM51", "Application Server Overview"),
+    ("ST06", "Operating System Monitor"),
 ]
 
 
@@ -297,7 +298,7 @@ class BatchesView(ft.Container):
                 build_empty_state(
                     ft.Icons.SCHEDULE_SEND_OUTLINED,
                     "No batches created",
-                    "Create a batch to group SM50 and SM51 runs into a saved schedule.",
+                    "Create a batch to group SM50, SM51, and ST06 runs into a saved schedule.",
                 )
             )
         else:

@@ -4,7 +4,7 @@ PDF report generation.
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, PageBreak
 from reportlab.lib.units import inch
 from pathlib import Path
 from datetime import datetime
@@ -16,6 +16,141 @@ from src.utils.audit import audit_event
 from src.utils.constants import EXPORTS_PDF_DIR
 
 logger = logging.getLogger(__name__)
+
+
+def _normalize_dataframe(data: Union[pd.DataFrame, list, dict]) -> pd.DataFrame:
+    """Convert report input to a clean string DataFrame."""
+    if isinstance(data, list):
+        df = pd.DataFrame(data)
+    elif isinstance(data, dict):
+        df = pd.DataFrame([data])
+    else:
+        df = data.copy()
+
+    if df.empty:
+        return df
+
+    df = df.fillna("")
+    df = df.astype(str)
+    df = df.replace("nan", "")
+    df = df.replace("None", "")
+    return df
+
+
+def _chunk_dataframe_columns(df: pd.DataFrame, available_width: float, sample_rows: int = 25) -> List[tuple[list[str], list[float]]]:
+    """Split wide DataFrame columns into page-friendly chunks."""
+    if df.empty:
+        return []
+
+    estimated_widths = []
+    for column in df.columns:
+        samples = [str(column)] + df[column].head(sample_rows).astype(str).tolist()
+        max_len = max((len(value) for value in samples), default=0)
+        width = min(max(54 + (max_len * 4.2), 60), 180)
+        estimated_widths.append(width)
+
+    chunks = []
+    index = 0
+    columns = [str(column) for column in df.columns]
+
+    while index < len(columns):
+        chunk_columns = []
+        chunk_widths = []
+        current_width = 0.0
+
+        while index < len(columns):
+            next_width = estimated_widths[index]
+            would_overflow = chunk_columns and (current_width + next_width > available_width)
+            if would_overflow:
+                break
+
+            chunk_columns.append(columns[index])
+            chunk_widths.append(next_width)
+            current_width += next_width
+            index += 1
+
+        if not chunk_columns:
+            chunk_columns.append(columns[index])
+            chunk_widths.append(min(max(available_width, 60), 180))
+            index += 1
+
+        total_width = sum(chunk_widths)
+        if total_width > available_width:
+            scale = available_width / total_width
+            chunk_widths = [max(52, width * scale) for width in chunk_widths]
+
+        chunks.append((chunk_columns, chunk_widths))
+
+    return chunks
+
+
+def _build_data_table(table_data: list, col_widths: List[float]) -> Table:
+    """Create a styled report table with repeatable headers."""
+    table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, 0), 8),
+                ("FONTSIZE", (0, 1), (-1, -1), 6.5),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
+                ("TOPPADDING", (0, 1), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 1), (-1, -1), 4),
+                ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+            ]
+        )
+    )
+    return table
+
+
+def _append_dataframe_sections(elements: list,
+                               df: pd.DataFrame,
+                               styles,
+                               available_width: float,
+                               section_label: str = "Data",
+                               row_limit: Optional[int] = None):
+    """Render a DataFrame into one or more page-friendly table sections."""
+    if df.empty:
+        return
+
+    if row_limit and len(df) > row_limit:
+        df = df.head(row_limit)
+        elements.append(Paragraph(f"Showing first {row_limit} rows for readability.", styles["Italic"]))
+        elements.append(Spacer(1, 8))
+
+    total_columns = len(df.columns)
+    chunks = _chunk_dataframe_columns(df, available_width)
+    total_chunks = len(chunks)
+
+    elements.append(Paragraph(f"Rows: {len(df)} | Columns: {total_columns}", styles["Normal"]))
+    elements.append(Spacer(1, 10))
+
+    start_column = 1
+    for index, (chunk_columns, chunk_widths) in enumerate(chunks, 1):
+        end_column = start_column + len(chunk_columns) - 1
+        if total_chunks > 1:
+            elements.append(
+                Paragraph(
+                    f"{section_label} columns {start_column}-{end_column} of {total_columns}",
+                    styles["Heading3"],
+                )
+            )
+            elements.append(Spacer(1, 8))
+
+        table_data = [chunk_columns] + df[chunk_columns].values.tolist()
+        elements.append(_build_data_table(table_data, chunk_widths))
+
+        if index < total_chunks:
+            elements.append(PageBreak())
+        else:
+            elements.append(Spacer(1, 14))
+
+        start_column = end_column + 1
 
 
 def create_report(title: str,
@@ -35,13 +170,7 @@ def create_report(title: str,
         include_timestamp: Add timestamp to report
         screenshot_path: Optional screenshot to include
     """
-    # Convert to DataFrame
-    if isinstance(data, list):
-        df = pd.DataFrame(data)
-    elif isinstance(data, dict):
-        df = pd.DataFrame([data])
-    else:
-        df = data
+    df = _normalize_dataframe(data)
     
     # Determine output path
     if output_path is None:
@@ -88,30 +217,17 @@ def create_report(title: str,
         elements.append(img)
         elements.append(Spacer(1, 20))
     
+    available_width = landscape(A4)[0] - doc.leftMargin - doc.rightMargin
+
     # Table
     if not df.empty:
-        # Replace NaN/None with empty string and convert all to strings
-        df = df.fillna('')
-        df = df.astype(str)
-        # Also replace 'nan' strings that might have been created
-        df = df.replace('nan', '')
-        df = df.replace('None', '')
-        
-        table_data = [df.columns.tolist()] + df.values.tolist()
-        
-        table = Table(table_data)
-        table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, 0), 10),
-            ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
-            ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
-            ('FONTSIZE', (0, 1), (-1, -1), 8),
-            ('GRID', (0, 0), (-1, -1), 1, colors.black),
-        ]))
-        elements.append(table)
+        _append_dataframe_sections(
+            elements,
+            df,
+            styles,
+            available_width,
+            section_label="Report",
+        )
     
     doc.build(elements)
     logger.info(f"Created PDF report: {output_path}")
@@ -149,6 +265,7 @@ def create_batch_report(batch_result) -> Path:
     
     elements = []
     styles = getSampleStyleSheet()
+    available_width = landscape(A4)[0] - doc.leftMargin - doc.rightMargin
     
     title_style = ParagraphStyle(
         'BatchTitle',
@@ -212,31 +329,15 @@ def create_batch_report(batch_result) -> Path:
         
         # Data table if available
         if tx_result.data is not None and not tx_result.data.empty:
-            df = tx_result.data.fillna('').astype(str).replace('nan', '').replace('None', '')
-            
-            # Limit columns for readability
-            if len(df.columns) > 8:
-                df = df.iloc[:, :8]
-            
-            # Limit rows
-            if len(df) > 20:
-                df = df.head(20)
-            
-            table_data = [df.columns.tolist()] + df.values.tolist()
-            
-            data_table = Table(table_data)
-            data_table.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, 0), 9),
-                ('FONTSIZE', (0, 1), (-1, -1), 7),
-                ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.black),
-            ]))
-            elements.append(data_table)
-            elements.append(Spacer(1, 15))
+            df = _normalize_dataframe(tx_result.data)
+            _append_dataframe_sections(
+                elements,
+                df,
+                styles,
+                available_width,
+                section_label=f"{tx_result.tcode} data",
+                row_limit=20,
+            )
         
         # Screenshot if available
         if tx_result.screenshot_path and tx_result.screenshot_path.exists():

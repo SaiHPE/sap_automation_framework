@@ -221,6 +221,16 @@ def _run_single_transaction(tcode: str, session) -> TransactionResult:
                     result.data = pd.read_excel(result.excel_path)
             except Exception as e:
                 logger.warning(f"Data extraction failed for {tcode}: {e}")
+
+        elif tcode == "ST06":
+            try:
+                from src.transactions.st06 import ST06Transaction
+                result.excel_path = ST06Transaction.run(session)
+                import pandas as pd
+                if result.excel_path and result.excel_path.exists():
+                    result.data = pd.read_excel(result.excel_path)
+            except Exception as e:
+                logger.warning(f"Data extraction failed for {tcode}: {e}")
         
         result.status = "success"
         

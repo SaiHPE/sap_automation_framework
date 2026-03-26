@@ -34,6 +34,7 @@ class TransactionView(ft.Container):
             options=[
                 ft.dropdown.Option(key="SM50", text="SM50 - Work Process Overview"),
                 ft.dropdown.Option(key="SM51", text="SM51 - Application Server Overview"),
+                ft.dropdown.Option(key="ST06", text="ST06 - Operating System Monitor"),
             ],
             value="SM50",
             expand=True,
@@ -76,7 +77,7 @@ class TransactionView(ft.Container):
                 build_empty_state(
                     ft.Icons.INSERT_CHART_OUTLINED,
                     "No transaction run yet",
-                    "Run SM50 or SM51 to generate Excel, screenshot, and optional PDF outputs.",
+                    "Run SM50, SM51, or ST06 to generate Excel, screenshot, and optional PDF outputs.",
                 )
             ],
             spacing=8,
@@ -284,6 +285,10 @@ class TransactionView(ft.Container):
                 from src.transactions.sm51 import SM51Transaction
 
                 excel_path = SM51Transaction.run(session)
+            elif tcode == "ST06":
+                from src.transactions.st06 import ST06Transaction
+
+                excel_path = ST06Transaction.run(session)
 
             if self.screenshot_check.value:
                 from src.core.screenshot import capture_sap_window

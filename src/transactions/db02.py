@@ -118,7 +118,10 @@ class DB02Transaction:
 
     @staticmethod
     def _matches_text(element, targets: tuple[str, ...]) -> bool:
-        texts = [DB02Transaction._normalize_text(text) for text in DB02Transaction._element_texts(element)]
+        texts = [
+            DB02Transaction._normalize_text(text)
+            for text in DB02Transaction._element_texts(element)
+        ]
         if not texts:
             return False
 
@@ -127,7 +130,11 @@ class DB02Transaction:
             if not normalized_target:
                 continue
             for text in texts:
-                if text == normalized_target or normalized_target in text or text in normalized_target:
+                if (
+                    text == normalized_target
+                    or normalized_target in text
+                    or text in normalized_target
+                ):
                     return True
         return False
 
@@ -172,7 +179,10 @@ class DB02Transaction:
             text = " ".join(DB02Transaction._element_texts(element))
             return (
                 0 if preferred_window and element_id.startswith(preferred_window) else 1,
-                0 if DB02Transaction._normalize_text(text) in {DB02Transaction._normalize_text(t) for t in targets} else 1,
+                0
+                if DB02Transaction._normalize_text(text)
+                in {DB02Transaction._normalize_text(t) for t in targets}
+                else 1,
                 len(element_id),
             )
 
@@ -207,10 +217,14 @@ class DB02Transaction:
                 element_id = DB02Transaction._safe_getattr(element, "Id", "")
                 try:
                     if DB02Transaction._activate_element(element):
-                        logger.info("DB02 pressed fallback element %s for text %s", element_id, targets)
+                        logger.info(
+                            "DB02 pressed fallback element %s for text %s", element_id, targets
+                        )
                         return True
                 except Exception:
-                    logger.debug("Failed to activate DB02 fallback element %s", element_id, exc_info=True)
+                    logger.debug(
+                        "Failed to activate DB02 fallback element %s", element_id, exc_info=True
+                    )
 
         return False
 
@@ -231,11 +245,16 @@ class DB02Transaction:
 
             if column_count == 0:
                 try:
-                    column_count = int(DB02Transaction._safe_getattr(element, "ColumnCount", 0) or 0)
+                    column_count = int(
+                        DB02Transaction._safe_getattr(element, "ColumnCount", 0) or 0
+                    )
                 except Exception:
                     column_count = 0
 
-            if row_count < 0 or (column_count <= 0 and not callable(DB02Transaction._safe_getattr(element, "GetCellValue"))):
+            if row_count < 0 or (
+                column_count <= 0
+                and not callable(DB02Transaction._safe_getattr(element, "GetCellValue"))
+            ):
                 continue
 
             candidates.append((element, row_count, column_count))
@@ -280,7 +299,9 @@ class DB02Transaction:
     @staticmethod
     def _log_control_snapshot(session, label: str, max_entries: int = 120):
         lines = []
-        for index, element in enumerate(DB02Transaction._walk_elements(session, max_nodes=max_entries), start=1):
+        for index, element in enumerate(
+            DB02Transaction._walk_elements(session, max_nodes=max_entries), start=1
+        ):
             element_id = DB02Transaction._safe_getattr(element, "Id", "")
             element_type = DB02Transaction._safe_getattr(element, "Type", "")
             texts = " | ".join(DB02Transaction._element_texts(element))
@@ -305,7 +326,9 @@ class DB02Transaction:
 
         logger.info("Navigating DB02 to Space > Databases")
 
-        if DB02Transaction._press_matching_element(session, ("Databases",), preferred_window="wnd[0]"):
+        if DB02Transaction._press_matching_element(
+            session, ("Databases",), preferred_window="wnd[0]"
+        ):
             time.sleep(1.5)
             if DB02Transaction._is_databases_view_active(session):
                 return
@@ -313,7 +336,9 @@ class DB02Transaction:
         if DB02Transaction._press_matching_element(session, ("Space",), preferred_window="wnd[0]"):
             time.sleep(0.8)
 
-            if DB02Transaction._press_matching_element(session, ("Databases",), preferred_window="wnd[1]"):
+            if DB02Transaction._press_matching_element(
+                session, ("Databases",), preferred_window="wnd[1]"
+            ):
                 time.sleep(1.5)
                 if DB02Transaction._is_databases_view_active(session):
                     return
@@ -384,7 +409,9 @@ class DB02Transaction:
 
     @staticmethod
     def _try_dropdown_export(session, export_file: Path, started_at: float) -> Path | None:
-        if not DB02Transaction._press_matching_element(session, ("Export",), preferred_window="wnd[0]"):
+        if not DB02Transaction._press_matching_element(
+            session, ("Export",), preferred_window="wnd[0]"
+        ):
             return None
 
         time.sleep(0.8)
@@ -466,7 +493,9 @@ class DB02Transaction:
 
             grid = DB02Transaction._find_best_grid(session)
             if grid:
-                export_path = DB02Transaction._try_grid_export(session, grid, export_file, started_at)
+                export_path = DB02Transaction._try_grid_export(
+                    session, grid, export_file, started_at
+                )
                 if export_path:
                     logger.info("DB02 exported via grid interaction: %s", export_path)
                     return export_path

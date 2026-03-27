@@ -302,6 +302,7 @@ class TransactionView(ft.Container):
                 excel_path = run_transaction(tcode, session)
                 if self.screenshot_check.value:
                     from src.core.screenshot import capture_sap_window
+
                     screenshot_path = capture_sap_window(prefix=tcode)
 
                 if self.pdf_check.value and excel_path:

@@ -1,11 +1,20 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+from PyInstaller.utils.hooks import collect_data_files
+
+flet_datas = collect_data_files(
+    "flet",
+    includes=[
+        "controls/material/icons.json",
+        "controls/cupertino/cupertino_icons.json",
+    ],
+)
 
 a = Analysis(
     ['src\\gui\\app.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=flet_datas,
     hiddenimports=['win32com.client', 'pythoncom', 'pandas', 'openpyxl', 'reportlab', 'keyring', 'PIL', 'apscheduler'],
     hookspath=[],
     hooksconfig={},

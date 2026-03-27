@@ -26,6 +26,12 @@ Remove-Item $distRoot -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host "Building SAP Automation GUI package..."
 & $PythonExecutable -m PyInstaller SAP_Automation.spec --noconfirm --workpath $pyInstallerBuildRoot --distpath $distRoot
 
+Write-Host "Verifying packaged Flet assets..."
+$archiveListing = & $PythonExecutable -m PyInstaller.utils.cliutils.archive_viewer "$distRoot\SAP_Automation.exe" -l 2>&1 | Out-String
+if ($archiveListing -notmatch "flet[\\/]+controls[\\/]+material[\\/]+icons\.json") {
+    throw "Packaged SAP_Automation.exe is missing flet/controls/material/icons.json."
+}
+
 Write-Host "Building keyring smoke-test package..."
 & $PythonExecutable -m PyInstaller tools\keyring_smoke_test.py --name SAP_Automation_KeyringSmoke --onefile --console --noconfirm --workpath $pyInstallerBuildRoot --distpath $distRoot --specpath $pyInstallerBuildRoot
 

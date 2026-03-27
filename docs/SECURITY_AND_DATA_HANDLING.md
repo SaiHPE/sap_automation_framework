@@ -1,6 +1,8 @@
 # Security, Audit, and Data Handling
 
-This document describes the current security-relevant behavior of SAP Automation as implemented on March 24, 2026.
+This document describes the current security-relevant behavior of SAP Automation as implemented on March 26, 2026.
+
+Release-readiness controls are tracked in [Application Security and Release Checklist](APPLICATION_SECURITY_AND_RELEASE_CHECKLIST.md). Open or partially implemented hardening work is tracked separately in [Security Hardening Remediation Plan](SECURITY_HARDENING_REMEDIATION_PLAN.md). The supporting manual release artifacts now live in [Release Templates](release_templates/README.md) and [Release Governance](release_governance/README.md).
 
 ## 1. Security Model Summary
 
@@ -68,7 +70,7 @@ What each area contains:
 ## 4. What Data Is Generated and Where It Goes
 
 Generated artifacts:
-- Excel exports from `SM50` or `SM51`
+- Excel exports from `SM50`, `SM51`, or `ST06`
 - screenshots of the SAP window
 - optional single-run PDF reports
 - batch PDF reports

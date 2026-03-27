@@ -1,6 +1,7 @@
 """
 Desktop layout helpers for the Flet GUI.
 """
+
 import flet as ft
 
 

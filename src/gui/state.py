@@ -2,6 +2,7 @@
 Application state management for the GUI.
 Centralized state object passed to all views.
 """
+
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Callable
 import logging

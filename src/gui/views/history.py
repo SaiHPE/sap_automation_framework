@@ -1,6 +1,7 @@
 """
 History view - Execution history section.
 """
+
 from datetime import datetime
 import logging
 
@@ -89,7 +90,9 @@ class HistoryView(ft.Container):
             latest = history[0]
             latest_tcode = latest.get("transaction", "Run")
             latest_status = latest.get("status", "Unknown")
-            self.history_summary.value = f"{len(history)} recorded runs. Latest: {latest_tcode} ({latest_status})."
+            self.history_summary.value = (
+                f"{len(history)} recorded runs. Latest: {latest_tcode} ({latest_status})."
+            )
         else:
             self.history_summary.value = "No local execution history recorded yet."
 
@@ -133,18 +136,28 @@ class HistoryView(ft.Container):
         if entry.get("excel"):
             outputs.append(build_meta_chip("Excel", color=hpe.HPE_GREEN, icon=ft.Icons.TABLE_CHART))
         if entry.get("screenshot"):
-            outputs.append(build_meta_chip("Screenshot", color=hpe.CYAN, icon=ft.Icons.PHOTO_LIBRARY_OUTLINED))
+            outputs.append(
+                build_meta_chip("Screenshot", color=hpe.CYAN, icon=ft.Icons.PHOTO_LIBRARY_OUTLINED)
+            )
         if entry.get("pdf"):
             outputs.append(build_meta_chip("PDF", color=hpe.ERROR, icon=ft.Icons.PICTURE_AS_PDF))
 
-        details = entry.get("error") if status == "Error" else "Managed outputs available" if outputs else "No managed outputs"
+        details = (
+            entry.get("error")
+            if status == "Error"
+            else "Managed outputs available"
+            if outputs
+            else "No managed outputs"
+        )
 
         actions = ft.Row(
             [
                 ft.TextButton(
                     "Delete",
                     icon=ft.Icons.DELETE_OUTLINE,
-                    on_click=lambda e, entry_id=entry.get("id", ""): self._confirm_delete_entry(entry_id),
+                    on_click=lambda e, entry_id=entry.get("id", ""): self._confirm_delete_entry(
+                        entry_id
+                    ),
                 )
             ],
             spacing=4,
@@ -170,7 +183,9 @@ class HistoryView(ft.Container):
                                                 ft.Text(tcode, size=12, weight=ft.FontWeight.W_700),
                                                 ft.Container(
                                                     content=ft.Text(status, size=10, color=color),
-                                                    padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                                                    padding=ft.Padding.symmetric(
+                                                        horizontal=8, vertical=4
+                                                    ),
                                                     border_radius=999,
                                                     bgcolor=ft.Colors.with_opacity(0.10, color),
                                                 ),
@@ -179,7 +194,14 @@ class HistoryView(ft.Container):
                                             wrap=True,
                                         ),
                                         ft.Row(
-                                            [build_meta_chip(time_str, color=hpe.TEXT_SECONDARY, icon=ft.Icons.SCHEDULE), *outputs],
+                                            [
+                                                build_meta_chip(
+                                                    time_str,
+                                                    color=hpe.TEXT_SECONDARY,
+                                                    icon=ft.Icons.SCHEDULE,
+                                                ),
+                                                *outputs,
+                                            ],
                                             spacing=8,
                                             wrap=True,
                                             run_spacing=8,

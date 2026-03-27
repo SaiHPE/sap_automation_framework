@@ -1,6 +1,7 @@
 """
 Logging configuration for SAP Automation.
 """
+
 import logging
 from logging.handlers import TimedRotatingFileHandler
 

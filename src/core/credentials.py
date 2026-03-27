@@ -1,6 +1,7 @@
 """
 Windows Credential Manager integration via keyring.
 """
+
 from dataclasses import dataclass
 from typing import Optional
 import logging

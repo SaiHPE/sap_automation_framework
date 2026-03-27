@@ -1,6 +1,7 @@
 """
 Generic JSON/YAML configuration loader.
 """
+
 import json
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -14,22 +15,22 @@ logger = logging.getLogger(__name__)
 def load_json(path: Union[str, Path], default: Optional[Any] = None) -> Any:
     """
     Load JSON file with fallback to default.
-    
+
     Args:
         path: Path to JSON file
         default: Default value if file doesn't exist or is invalid
-    
+
     Returns:
         Parsed JSON or default value
     """
     path = Path(path)
-    
+
     if not path.exists():
         logger.debug(f"Config file not found: {path}")
         return default if default is not None else {}
-    
+
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
     except json.JSONDecodeError as e:
         logger.warning(f"Invalid JSON in {path}: {e}")
@@ -42,20 +43,20 @@ def load_json(path: Union[str, Path], default: Optional[Any] = None) -> Any:
 def save_json(path: Union[str, Path], data: Any, indent: int = 2) -> bool:
     """
     Save data to JSON file.
-    
+
     Args:
         path: Path to save to
         data: Data to serialize
         indent: JSON indentation
-    
+
     Returns:
         True if successful
     """
     path = Path(path)
-    
+
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, 'w', encoding='utf-8') as f:
+        with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=indent, default=str)
         logger.debug(f"Saved config to {path}")
         return True

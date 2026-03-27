@@ -1,6 +1,6 @@
 # SAP Automation Documentation
 
-This documentation set reflects the current application behavior as of March 24, 2026.
+This documentation set reflects the current application behavior as of March 26, 2026.
 
 The older high-level and low-level design documents were removed because they no longer matched the shipped application. This folder is now organized around current runtime behavior rather than legacy design intent.
 
@@ -11,8 +11,12 @@ The older high-level and low-level design documents were removed because they no
 | [Current State and Limitations](CURRENT_STATE_AND_LIMITATIONS.md) | What works now, what was fixed, what is unsupported, and what still depends on the client environment |
 | [Architecture](ARCHITECTURE.md) | Current component layout, data flow, storage model, and external dependencies |
 | [Security and Data Handling](SECURITY_AND_DATA_HANDLING.md) | Credentials, storage, audit events, retention, deletion, and client-assurance wording |
+| [Application Security and Release Checklist](APPLICATION_SECURITY_AND_RELEASE_CHECKLIST.md) | Client-ready release and assurance checklist covering security posture, dependency review, packaging, validation, and deployment sign-off |
+| [Security Hardening Remediation Plan](SECURITY_HARDENING_REMEDIATION_PLAN.md) | Internal roadmap for closing open checklist items, phased into next-release and longer-term hardening work |
+| [Release Templates](release_templates/README.md) | Fill-in templates for release notes, dependency review, validation, exceptions, and client handoff |
+| [Release Governance](release_governance/README.md) | Controlled manual release guidance for evidence bundles, signing, artifact storage, and handoff |
 | [Elastic Parse Guide](ELASTIC_PARSE_GUIDE.md) | Recommended Filebeat / Elastic decoding for Windows Event Log audit payloads |
-| [Release Process](RELEASE_PROCESS.md) | Build, packaging, smoke test, maintenance cadence, and release-owner responsibilities |
+| [Release Process](RELEASE_PROCESS.md) | `uv` lockfile, build, packaging, installer generation, smoke test, GitHub Actions flow, and release-owner responsibilities |
 | [Client Presentation Draft](CLIENT_PRESENTATION_DRAFT.md) | Supporting presentation content for client discussions |
 
 ## Current Product Summary

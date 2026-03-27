@@ -1,13 +1,19 @@
 """
 Packaged-app smoke test for Windows Credential Manager access.
 """
+
 from pathlib import Path
 import sys
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.core.credentials import check_keyring_backend, delete_password, get_password, store_password
+from src.core.credentials import (
+    check_keyring_backend,
+    delete_password,
+    get_password,
+    store_password,
+)
 
 
 def main() -> int:

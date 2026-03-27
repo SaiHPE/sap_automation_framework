@@ -1,6 +1,7 @@
 """
 Application settings for storage, retention, and audit behavior.
 """
+
 from dataclasses import dataclass, asdict
 from typing import Optional
 

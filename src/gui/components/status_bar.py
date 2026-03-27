@@ -1,6 +1,7 @@
 """
 Status bar component.
 """
+
 import flet as ft
 from src.gui import hpe_colors as hpe
 from src.utils.constants import APP_VERSION
@@ -8,17 +9,17 @@ from src.utils.constants import APP_VERSION
 
 class StatusBar(ft.Container):
     """Bottom status bar with status text and progress indicator."""
-    
+
     def __init__(self, app_page: ft.Page, state):
         super().__init__()
         self._page = app_page
         self.state = state
         self._build()
-        
+
         # Register with state
         self.state.status_text = self.status_text
         self.state.progress_bar = self.progress_ring
-    
+
     def _build(self):
         """Build the status bar UI."""
         status_label = ft.Container(

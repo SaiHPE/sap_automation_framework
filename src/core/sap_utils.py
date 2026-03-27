@@ -1,6 +1,7 @@
 """
 SAP utility functions.
 """
+
 import os
 import subprocess
 import time
@@ -36,7 +37,7 @@ def _child_count(obj) -> int:
 
 def _get_primary_landscape_file() -> Path:
     """Return the default SAP landscape file."""
-    return Path(os.environ.get('APPDATA', '')) / 'SAP' / 'Common' / 'SAPUILandscape.xml'
+    return Path(os.environ.get("APPDATA", "")) / "SAP" / "Common" / "SAPUILandscape.xml"
 
 
 def _include_url_to_path(include_url: str) -> Optional[Path]:
@@ -63,9 +64,9 @@ def _connection_id(name: str, sid: str, uuid: str, server: str) -> str:
     return uuid or name or sid or server
 
 
-def _parse_landscape_file(landscape_file: Path,
-                          seen_files: Set[Path],
-                          connections: List[Dict]) -> None:
+def _parse_landscape_file(
+    landscape_file: Path, seen_files: Set[Path], connections: List[Dict]
+) -> None:
     """Parse a SAP landscape file and any nested includes."""
     if not landscape_file.exists():
         logger.debug(f"SAP landscape include not found: {landscape_file}")
@@ -80,24 +81,26 @@ def _parse_landscape_file(landscape_file: Path,
         tree = ET.parse(resolved_file)
         root = tree.getroot()
 
-        for service in root.iter('Service'):
-            if service.get('type') != 'SAPGUI':
+        for service in root.iter("Service"):
+            if service.get("type") != "SAPGUI":
                 continue
 
-            name = service.get('name', '')
-            sid = service.get('systemid', '')
-            server = service.get('server', '')
-            uuid = service.get('uuid', '')
-            connections.append({
-                'id': _connection_id(name, sid, uuid, server),
-                'name': name,
-                'sid': sid,
-                'server': server,
-                'uuid': uuid,
-            })
+            name = service.get("name", "")
+            sid = service.get("systemid", "")
+            server = service.get("server", "")
+            uuid = service.get("uuid", "")
+            connections.append(
+                {
+                    "id": _connection_id(name, sid, uuid, server),
+                    "name": name,
+                    "sid": sid,
+                    "server": server,
+                    "uuid": uuid,
+                }
+            )
 
-        for include in root.iter('Include'):
-            include_path = _include_url_to_path(include.get('url', ''))
+        for include in root.iter("Include"):
+            include_path = _include_url_to_path(include.get("url", ""))
             if include_path:
                 _parse_landscape_file(include_path, seen_files, connections)
 
@@ -125,7 +128,7 @@ def load_sap_connections() -> List[Dict]:
     deduped_connections: List[Dict] = []
     seen_ids = set()
     for connection in raw_connections:
-        connection_id = connection.get('id', '')
+        connection_id = connection.get("id", "")
         if not connection_id or connection_id in seen_ids:
             continue
         seen_ids.add(connection_id)
@@ -139,7 +142,7 @@ def get_connection_by_sid(sid: str) -> Optional[Dict]:
     """Get connection details by SID."""
     connections = load_sap_connections()
     for conn in connections:
-        if conn['sid'] == sid:
+        if conn["sid"] == sid:
             return conn
     return None
 
@@ -152,10 +155,10 @@ def get_connection_by_value(value: str) -> Optional[Dict]:
     connections = load_sap_connections()
     for conn in connections:
         if value in {
-            conn.get('id', ''),
-            conn.get('uuid', ''),
-            conn.get('name', ''),
-            conn.get('sid', ''),
+            conn.get("id", ""),
+            conn.get("uuid", ""),
+            conn.get("name", ""),
+            conn.get("sid", ""),
         }:
             return conn
     return None
@@ -167,11 +170,11 @@ def get_sapshcut_path() -> Optional[Path]:
         Path(r"C:\Program Files\SAP\FrontEnd\SAPGUI\sapshcut.exe"),
         Path(r"C:\Program Files (x86)\SAP\FrontEnd\SAPgui\sapshcut.exe"),
     ]
-    
+
     for path in common_paths:
         if path.exists():
             return path
-    
+
     return None
 
 
@@ -250,7 +253,12 @@ def _connection_string_matches(connection_string: str, server: str) -> bool:
         return False
 
     host, port = [part.strip() for part in normalized_server.split(":", 1)]
-    return bool(host and port and f"/h/{host}" in normalized_connection and f"/s/{port}" in normalized_connection)
+    return bool(
+        host
+        and port
+        and f"/h/{host}" in normalized_connection
+        and f"/s/{port}" in normalized_connection
+    )
 
 
 def connection_is_disabled_by_server(connection) -> bool:
@@ -298,8 +306,12 @@ def describe_connection(connection) -> Dict:
             {
                 "index": session_idx,
                 "user": (_safe_getattr(_safe_getattr(session, "Info"), "User", "") or "").strip(),
-                "system_name": (_safe_getattr(_safe_getattr(session, "Info"), "SystemName", "") or "").strip(),
-                "transaction": (_safe_getattr(_safe_getattr(session, "Info"), "Transaction", "") or "").strip(),
+                "system_name": (
+                    _safe_getattr(_safe_getattr(session, "Info"), "SystemName", "") or ""
+                ).strip(),
+                "transaction": (
+                    _safe_getattr(_safe_getattr(session, "Info"), "Transaction", "") or ""
+                ).strip(),
                 "ready": session_is_ready(session),
                 "login_screen": session_is_login_screen(session),
             }
@@ -347,7 +359,9 @@ def connection_matches(connection, selected: Optional[Dict]) -> bool:
         pass
 
     try:
-        if _connection_string_matches(_safe_getattr(connection, "ConnectionString", "") or "", selected_server):
+        if _connection_string_matches(
+            _safe_getattr(connection, "ConnectionString", "") or "", selected_server
+        ):
             return True
     except Exception:
         pass
@@ -355,7 +369,9 @@ def connection_matches(connection, selected: Optional[Dict]) -> bool:
     try:
         for idx in range(_child_count(connection)):
             session = connection.Children(idx)
-            system_name = _normalize_token(_safe_getattr(_safe_getattr(session, "Info"), "SystemName", ""))
+            system_name = _normalize_token(
+                _safe_getattr(_safe_getattr(session, "Info"), "SystemName", "")
+            )
             if selected_sid and system_name == selected_sid:
                 return True
     except Exception:
@@ -429,7 +445,9 @@ def find_matching_session(
     return None, ""
 
 
-def wait_for_session_element(session, element_id: str, timeout: int = 15, poll_interval: float = 0.5) -> bool:
+def wait_for_session_element(
+    session, element_id: str, timeout: int = 15, poll_interval: float = 0.5
+) -> bool:
     """Wait for a SAP GUI element to appear in the current session."""
     start = time.time()
     while time.time() - start < timeout:

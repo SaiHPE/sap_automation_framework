@@ -1,6 +1,6 @@
 # SAP Automation Architecture
 
-This document describes the current runtime architecture of SAP Automation as implemented in the codebase on March 24, 2026.
+This document describes the current runtime architecture of SAP Automation as implemented in the codebase on March 26, 2026.
 
 ## 1. Architectural Summary
 
@@ -18,7 +18,7 @@ The application is designed around:
 Supported end-user functions:
 - connect to SAP using a configured SAP Logon entry
 - authenticate with `manual`, `stored_credential`, or `sso`
-- run `SM50` and `SM51`
+- run `SM50`, `SM51`, and `ST06`
 - create Excel exports, screenshots, and optional PDF reports
 - create and run scheduled batches
 - browse and delete exports
@@ -90,7 +90,7 @@ Not part of the current runtime architecture:
 - secure credential store/delete operations
 
 `src/gui/views/transaction.py`
-- interactive execution of `SM50` and `SM51`
+- interactive execution of `SM50`, `SM51`, and `ST06`
 - reacquires a fresh SAP session in the current thread before calling `StartTransaction`
 
 `src/gui/views/batches.py`
@@ -139,6 +139,11 @@ Not part of the current runtime architecture:
 `src/transactions/sm51.py`
 - tries VBS-style export button workflow first
 - falls back to SAP native export, then manual extraction
+
+`src/transactions/st06.py`
+- handles `ST06` operating system monitor exports
+- tries SAP-native export flows first
+- falls back to manual grid or clipboard extraction when needed
 
 ### 4.4 Service Layer
 

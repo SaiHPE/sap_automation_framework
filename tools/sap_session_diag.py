@@ -6,6 +6,7 @@ Usage examples:
   python tools/sap_session_diag.py --connection "HP1 Test Server"
   python tools/sap_session_diag.py --connection "HP1 Test Server" --watch 60
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,7 +31,9 @@ from src.core.sap_utils import (  # noqa: E402
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Inspect SAP GUI scripting connections and sessions.")
+    parser = argparse.ArgumentParser(
+        description="Inspect SAP GUI scripting connections and sessions."
+    )
     parser.add_argument(
         "--connection",
         help="Exact SAP Logon entry name to focus on, for example 'HP1 Test Server'.",
@@ -102,7 +105,9 @@ def _run_once(args: argparse.Namespace) -> int:
 
         if not app:
             print("SAPGUI status        : not available")
-            print("Meaning              : the global SAP GUI scripting engine is not reachable in this process.")
+            print(
+                "Meaning              : the global SAP GUI scripting engine is not reachable in this process."
+            )
             return 1
 
         diagnostics = describe_application(app)

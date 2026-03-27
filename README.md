@@ -2,14 +2,14 @@
 
 SAP Automation is a Windows desktop application for running a small set of SAP GUI monitoring transactions, capturing local outputs, and keeping an auditable local operating model.
 
-This repository reflects the current application state as of March 24, 2026.
+This repository reflects the current application state as of March 26, 2026.
 
 ## Current Scope
 
 The current shipped scope is intentionally narrow:
 - SAP GUI connection management using SAP Logon entries
 - Authentication modes: `manual`, `stored_credential`, and `sso`
-- Supported transactions: `SM50` and `SM51`
+- Supported transactions: `SM50`, `SM51`, and `ST06`
 - Local exports: Excel, screenshots, and optional PDF reports
 - Batch creation and scheduled batch execution
 - Local retention cleanup for exports, history, and debug logs
@@ -18,7 +18,7 @@ The current shipped scope is intentionally narrow:
 Not in scope for the current version:
 - SMTP/email notifications
 - Office macros or Excel VBA
-- Transactions beyond `SM50` and `SM51`
+- Transactions beyond `SM50`, `SM51`, and `ST06`
 - Non-Windows deployment
 
 ## Storage and Security Model
@@ -50,19 +50,31 @@ For client deployment, the expected model is a packaged and signed `SAP_Automati
 Install dependencies:
 
 ```powershell
-pip install -r requirements.txt
+uv sync --locked --group dev
+```
+
+Refresh the committed lock file when dependency inputs change:
+
+```powershell
+uv lock
 ```
 
 Run from source:
 
 ```powershell
-python src\gui\app.py
+uv run python src\gui\app.py
 ```
 
 Run the keyring smoke test:
 
 ```powershell
-python tools\keyring_smoke_test.py
+uv run python tools\keyring_smoke_test.py
+```
+
+Install local commit hooks:
+
+```powershell
+uv run pre-commit install
 ```
 
 ## Packaging
@@ -70,7 +82,14 @@ python tools\keyring_smoke_test.py
 Build the packaged artifacts:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build_release.ps1
+uv sync --locked --no-dev --group release
+powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -PythonExecutable .venv\Scripts\python.exe
+```
+
+Build the installer when Inno Setup is available on the release machine or runner:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\release\build_installer.ps1 -Version <version>
 ```
 
 That build script:
@@ -80,7 +99,11 @@ That build script:
 - runs the packaged keyring smoke test
 - writes `dist\SHA256SUMS.txt`
 
-Code signing remains a release-owner step outside this repository.
+GitHub automation now lives under `.github/workflows/`:
+- `ci.yml` for lock verification, Ruff, and pytest
+- `release.yml` for tagged Windows release builds, dependency evidence, SBOM generation, installer creation, artifact staging, and GitHub Release publication
+
+Manual release-evidence tooling lives under `tools\release\`. The current release-control docs and templates live under `docs\release_governance\` and `docs\release_templates\`. Advanced signing remains a separate operational step and is intentionally not part of the default GitHub release workflow yet.
 
 ## Documentation
 
@@ -90,4 +113,8 @@ Recommended reading order:
 1. [docs/CURRENT_STATE_AND_LIMITATIONS.md](docs/CURRENT_STATE_AND_LIMITATIONS.md)
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 3. [docs/SECURITY_AND_DATA_HANDLING.md](docs/SECURITY_AND_DATA_HANDLING.md)
-4. [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md)
+4. [docs/APPLICATION_SECURITY_AND_RELEASE_CHECKLIST.md](docs/APPLICATION_SECURITY_AND_RELEASE_CHECKLIST.md)
+5. [docs/SECURITY_HARDENING_REMEDIATION_PLAN.md](docs/SECURITY_HARDENING_REMEDIATION_PLAN.md)
+6. [docs/release_templates/README.md](docs/release_templates/README.md)
+7. [docs/release_governance/README.md](docs/release_governance/README.md)
+8. [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md)

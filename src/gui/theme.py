@@ -1,6 +1,7 @@
 """
 Application theme configuration for the Flet desktop GUI.
 """
+
 import flet as ft
 from flet.controls.theme import (
     ButtonTheme,
@@ -109,7 +110,9 @@ def build_app_theme() -> ft.Theme:
         navigation_rail_theme=NavigationRailTheme(
             bgcolor=hpe.DARK_CARBON,
             indicator_color=ft.Colors.with_opacity(0.18, hpe.HPE_GREEN),
-            selected_label_text_style=ft.TextStyle(size=12, weight=ft.FontWeight.W_600, color=hpe.WHITE),
+            selected_label_text_style=ft.TextStyle(
+                size=12, weight=ft.FontWeight.W_600, color=hpe.WHITE
+            ),
             unselected_label_text_style=ft.TextStyle(size=12, color=hpe.TEXT_SECONDARY),
             min_width=76,
             min_extended_width=228,

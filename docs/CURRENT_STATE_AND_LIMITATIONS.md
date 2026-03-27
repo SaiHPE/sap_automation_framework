@@ -1,6 +1,6 @@
 # Current State and Limitations
 
-This document records the actual current state of the SAP Automation application on March 24, 2026.
+This document records the actual current state of the SAP Automation application on March 26, 2026.
 
 It is intentionally direct about:
 - what works now
@@ -34,6 +34,7 @@ Working now:
 Working now:
 - `SM50` can be started and exported
 - `SM51` can be started and exported
+- `ST06` can be started and exported
 - single interactive runs can produce:
   - Excel
   - screenshot
@@ -66,13 +67,16 @@ Working now:
 - security-relevant app actions emit audit events when audit logging is available
 - local debug logs rotate daily
 
-### 1.7 Packaging
+### 1.7 Packaging and Delivery
 
 Working now:
 - PyInstaller builds the main EXE
 - PyInstaller builds the keyring smoke-test EXE
 - the packaged smoke test validates Windows Credential Manager round-trip behavior
 - SHA-256 checksums are generated for release artifacts
+- `pyproject.toml` and `uv.lock` define the reviewed dependency input
+- release evidence tooling generates dependency manifests, vulnerability scan output, and SBOM files
+- GitHub Actions exists for lock verification, linting, tests, release evidence generation, build, installer packaging, and GitHub Release publication
 
 ## 2. What Was Fixed in the Current Hardening / Stabilization Cycle
 
@@ -103,7 +107,7 @@ These can still cause failures even when the application code is behaving correc
 
 ### 4.1 Functional Limitations
 
-- Only `SM50` and `SM51` are implemented.
+- Only `SM50`, `SM51`, and `ST06` are implemented.
 - There is no email notification feature in the current application.
 - There is no Office automation or VBA macro usage.
 - There is no database backend; metadata is stored in JSON files.
@@ -121,7 +125,7 @@ These can still cause failures even when the application code is behaving correc
 
 - There is no automated functional regression test suite.
 - Current automated validation is limited to packaging checks and the keyring smoke test.
-- Code signing is required operationally but not automated in the repository.
+- Code signing still depends on runner-side signing material and is not validated locally in this repository.
 - `run_gui.bat` is developer-specific and not suitable as a client deployment artifact.
 
 ## 5. Unsupported or Removed Expectations
@@ -159,9 +163,9 @@ The intended client deployment model is:
 
 The current support lifecycle is:
 - centrally built packaged releases
-- dependency review at least quarterly
+- locked dependency inputs reviewed through committed lock files
 - urgent rebuilds for critical security issues
-- release validation with keyring smoke test and checksum generation
+- release validation with keyring smoke test, dependency evidence, and checksum generation
 
 ## 8. Recommended Client Positioning
 

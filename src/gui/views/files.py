@@ -1,6 +1,7 @@
 """
 Files view - Browse exported files section.
 """
+
 from datetime import datetime
 import logging
 import os
@@ -235,8 +236,16 @@ class FilesView(ft.Container):
 
         actions = ft.Row(
             [
-                ft.TextButton("Open", icon=ft.Icons.OPEN_IN_NEW, on_click=lambda e, p=file_path: self._open_file(p)),
-                ft.TextButton("Delete", icon=ft.Icons.DELETE_OUTLINE, on_click=lambda e, p=file_path: self._confirm_delete_file(p)),
+                ft.TextButton(
+                    "Open",
+                    icon=ft.Icons.OPEN_IN_NEW,
+                    on_click=lambda e, p=file_path: self._open_file(p),
+                ),
+                ft.TextButton(
+                    "Delete",
+                    icon=ft.Icons.DELETE_OUTLINE,
+                    on_click=lambda e, p=file_path: self._confirm_delete_file(p),
+                ),
             ],
             spacing=6,
             wrap=True,

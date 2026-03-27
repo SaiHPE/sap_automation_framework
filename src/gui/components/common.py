@@ -1,6 +1,7 @@
 """
 Shared presentational helpers for the GUI.
 """
+
 from typing import Callable, Optional
 
 import flet as ft
@@ -58,9 +59,15 @@ class MetricTile(ft.Container):
         icon: str = ft.Icons.INFO_OUTLINE,
         accent: str = hpe.HPE_GREEN,
     ):
-        self.title_text = ft.Text(title.upper(), size=10, weight=ft.FontWeight.W_600, color=hpe.TEXT_MUTED)
-        self.value_text = ft.Text(size=18, weight=ft.FontWeight.W_700, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
-        self.detail_text = ft.Text(size=11, color=hpe.TEXT_SECONDARY, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)
+        self.title_text = ft.Text(
+            title.upper(), size=10, weight=ft.FontWeight.W_600, color=hpe.TEXT_MUTED
+        )
+        self.value_text = ft.Text(
+            size=18, weight=ft.FontWeight.W_700, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS
+        )
+        self.detail_text = ft.Text(
+            size=11, color=hpe.TEXT_SECONDARY, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS
+        )
         self.icon = ft.Icon(icon, size=18)
         self.icon_container = ft.Container(
             content=self.icon,
@@ -111,7 +118,9 @@ class MetricTile(ft.Container):
         self.detail_text.value = detail
 
 
-def apply_panel_style(container: ft.Container, padding: int = 20, expand: bool = False) -> ft.Container:
+def apply_panel_style(
+    container: ft.Container, padding: int = 20, expand: bool = False
+) -> ft.Container:
     """Apply the standard card-like section styling."""
     container.padding = ft.Padding.all(padding)
     container.bgcolor = ft.Colors.with_opacity(0.05, hpe.WHITE)
@@ -121,7 +130,9 @@ def apply_panel_style(container: ft.Container, padding: int = 20, expand: bool =
     return container
 
 
-def build_section_header(title: str, subtitle: str = "", actions: Optional[list] = None) -> ft.Control:
+def build_section_header(
+    title: str, subtitle: str = "", actions: Optional[list] = None
+) -> ft.Control:
     """Create a consistent section header."""
     title_column = ft.Column(
         [
@@ -161,7 +172,9 @@ def build_empty_state(icon: str, title: str, message: str) -> ft.Control:
     )
 
 
-def build_meta_chip(text: str, color: str = hpe.TEXT_SECONDARY, icon: Optional[str] = None) -> ft.Control:
+def build_meta_chip(
+    text: str, color: str = hpe.TEXT_SECONDARY, icon: Optional[str] = None
+) -> ft.Control:
     """Create a lightweight metadata chip used in cards and lists."""
     controls = []
     if icon:
@@ -177,7 +190,9 @@ def build_meta_chip(text: str, color: str = hpe.TEXT_SECONDARY, icon: Optional[s
         )
     )
     return ft.Container(
-        content=ft.Row(controls, spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+        content=ft.Row(
+            controls, spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER
+        ),
         padding=ft.Padding.symmetric(horizontal=8, vertical=5),
         border_radius=999,
         bgcolor=ft.Colors.with_opacity(0.10, color),

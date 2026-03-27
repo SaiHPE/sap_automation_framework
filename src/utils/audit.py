@@ -1,6 +1,7 @@
 """
 Audit and Windows Event Log helpers.
 """
+
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
@@ -118,7 +119,9 @@ def get_current_audit_context() -> Dict[str, Any]:
 
 
 @contextmanager
-def audit_scope(context: Optional[AuditContext] = None, **overrides: Any) -> Iterator[Dict[str, Any]]:
+def audit_scope(
+    context: Optional[AuditContext] = None, **overrides: Any
+) -> Iterator[Dict[str, Any]]:
     """Apply audit context to nested audit events in the current thread."""
     current = get_current_audit_context()
     merged = dict(current)
@@ -204,16 +207,22 @@ def _resolve_operator_identity() -> OperatorIdentity:
 
     if win32api and win32con and win32security:
         try:
-            token = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+            token = win32security.OpenProcessToken(
+                win32api.GetCurrentProcess(), win32con.TOKEN_QUERY
+            )
             operator_sid = win32security.GetTokenInformation(token, win32security.TokenUser)[0]
             operator_user = win32api.GetUserNameEx(win32con.NameSamCompatible)
         except Exception:
-            logger.debug("Failed to resolve Windows operator identity via token lookup", exc_info=True)
+            logger.debug(
+                "Failed to resolve Windows operator identity via token lookup", exc_info=True
+            )
 
     if not operator_user:
         domain = (os.environ.get("USERDOMAIN") or "").strip()
         username = (os.environ.get("USERNAME") or getpass.getuser() or "").strip()
-        operator_user = f"{domain}\\{username}" if domain and username and "\\" not in username else username
+        operator_user = (
+            f"{domain}\\{username}" if domain and username and "\\" not in username else username
+        )
 
     _operator_identity_cache = OperatorIdentity(user=operator_user, sid=operator_sid)
     return _operator_identity_cache

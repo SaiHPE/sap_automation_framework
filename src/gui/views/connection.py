@@ -1,6 +1,7 @@
 """
 Connection view - SAP connection management section.
 """
+
 import logging
 import threading
 import time
@@ -29,7 +30,12 @@ from src.core.sap_utils import (
     wait_for_session_element,
 )
 from src.gui import hpe_colors as hpe
-from src.gui.components.common import InlineStatus, apply_panel_style, build_section_header, show_confirm_dialog
+from src.gui.components.common import (
+    InlineStatus,
+    apply_panel_style,
+    build_section_header,
+    show_confirm_dialog,
+)
 from src.gui.layout import DESKTOP_BREAKPOINTS
 from src.utils.audit import audit_event, build_audit_context, create_audit_session_id
 from src.utils.constants import SAP_CONNECT_TIMEOUT
@@ -59,7 +65,9 @@ class ConnectionView(ft.Container):
         self.system_dropdown = ft.Dropdown(
             label="SAP System",
             options=[
-                ft.dropdown.Option(key=connection["id"], text=f"{connection['name']} ({connection['sid']})")
+                ft.dropdown.Option(
+                    key=connection["id"], text=f"{connection['name']} ({connection['sid']})"
+                )
                 for connection in self.state.sap_connections
             ],
             on_select=self._on_system_select,
@@ -283,7 +291,9 @@ class ConnectionView(ft.Container):
             return
         server = connection.get("server", "Unknown server")
         sid = connection.get("sid", "")
-        self.system_hint.value = f"Selected system: {connection['name']}  |  SID: {sid}  |  Host: {server}"
+        self.system_hint.value = (
+            f"Selected system: {connection['name']}  |  SID: {sid}  |  Host: {server}"
+        )
 
     def _resolved_user_label(self, user: str = "") -> str:
         """Return the best available user label for status and audits."""
@@ -353,7 +363,9 @@ class ConnectionView(ft.Container):
             time.sleep(0.5)
         return None
 
-    def _fill_login_fields(self, session, client: str, username: str, password: str, language: str) -> bool:
+    def _fill_login_fields(
+        self, session, client: str, username: str, password: str, language: str
+    ) -> bool:
         """Populate the SAP login screen when those fields are present."""
         if not session:
             return False
@@ -392,7 +404,11 @@ class ConnectionView(ft.Container):
         selected_connection = self._get_selected_connection()
         if self._loaded_profile:
             return self._loaded_profile.get("name", "")
-        connection_label = (selected_connection or {}).get("name") or (selected_connection or {}).get("sid") or "Profile"
+        connection_label = (
+            (selected_connection or {}).get("name")
+            or (selected_connection or {}).get("sid")
+            or "Profile"
+        )
         user = (self.user_field.value or "").strip()
         return f"{connection_label}_{user}" if user else connection_label
 
@@ -449,9 +465,13 @@ class ConnectionView(ft.Container):
             app = get_running_application(win32com.client)
             matching_connection = None
             if app:
-                session, user = self._find_matching_session(app, selected_connection, require_user=True)
+                session, user = self._find_matching_session(
+                    app, selected_connection, require_user=True
+                )
                 if session and user:
-                    self._attach_session(session, user, selected_connection, connect_audit_session_id)
+                    self._attach_session(
+                        session, user, selected_connection, connect_audit_session_id
+                    )
                     return
                 matching_connection = self._find_matching_connection(app, selected_connection)
 
@@ -464,7 +484,9 @@ class ConnectionView(ft.Container):
             if auth_mode == AUTH_MODE_STORED:
                 if not self.state.keyring_status.get("available"):
                     reason = self.state.keyring_status.get("reason", "Keyring unavailable")
-                    self._set_local_status(f"Stored credentials unavailable: {reason}", hpe.ERROR, "error")
+                    self._set_local_status(
+                        f"Stored credentials unavailable: {reason}", hpe.ERROR, "error"
+                    )
                     self._clear_connection_state()
                     self._update_indicator(False)
                     audit_event(
@@ -482,7 +504,9 @@ class ConnectionView(ft.Container):
 
                 password = get_password(self._current_credential_ref()) or ""
                 if not password:
-                    self._set_local_status("No stored credential found for this profile", hpe.ERROR, "error")
+                    self._set_local_status(
+                        "No stored credential found for this profile", hpe.ERROR, "error"
+                    )
                     self._clear_connection_state()
                     self._update_indicator(False)
                     audit_event(
@@ -537,12 +561,16 @@ class ConnectionView(ft.Container):
                 )
                 return
 
-            matching_connection = matching_connection or self._find_matching_connection(app, selected_connection)
+            matching_connection = matching_connection or self._find_matching_connection(
+                app, selected_connection
+            )
             if not matching_connection:
                 try:
                     matching_connection = app.OpenConnection(selected_connection["name"], True)
                 except Exception as ex:
-                    self._set_local_status(f"SAP connection failed: {str(ex)[:120]}", hpe.ERROR, "error")
+                    self._set_local_status(
+                        f"SAP connection failed: {str(ex)[:120]}", hpe.ERROR, "error"
+                    )
                     self._clear_connection_state()
                     self._update_indicator(False)
                     audit_event(
@@ -583,7 +611,9 @@ class ConnectionView(ft.Container):
 
             if should_fill_login and login_session:
                 try:
-                    filled = self._fill_login_fields(login_session, client, username, password, language)
+                    filled = self._fill_login_fields(
+                        login_session, client, username, password, language
+                    )
                     if filled:
                         self._set_local_status(
                             f"Submitted SAP credentials for {selected_connection['name']}... waiting for login...",
@@ -613,18 +643,26 @@ class ConnectionView(ft.Container):
             while time.time() - start_time < SAP_CONNECT_TIMEOUT:
                 time.sleep(2)
                 try:
-                    session, user = self._find_session_in_connection(matching_connection, require_user=True)
+                    session, user = self._find_session_in_connection(
+                        matching_connection, require_user=True
+                    )
                     if session:
-                        self._attach_session(session, user, selected_connection, connect_audit_session_id)
+                        self._attach_session(
+                            session, user, selected_connection, connect_audit_session_id
+                        )
                         return
                 except Exception:
                     logger.debug("Waiting for direct SAP connection session", exc_info=True)
 
                 try:
                     app = get_running_application(win32com.client) or app
-                    session, user = self._find_matching_session(app, selected_connection, require_user=True)
+                    session, user = self._find_matching_session(
+                        app, selected_connection, require_user=True
+                    )
                     if session:
-                        self._attach_session(session, user, selected_connection, connect_audit_session_id)
+                        self._attach_session(
+                            session, user, selected_connection, connect_audit_session_id
+                        )
                         return
                 except Exception:
                     logger.debug("Waiting for SAP login", exc_info=True)
@@ -664,7 +702,9 @@ class ConnectionView(ft.Container):
             self._clear_connection_state()
             self._update_indicator(False)
             fallback_user = self.state.current_user or (username if "username" in locals() else "")
-            fallback_session_id = connect_audit_session_id if "connect_audit_session_id" in locals() else ""
+            fallback_session_id = (
+                connect_audit_session_id if "connect_audit_session_id" in locals() else ""
+            )
             audit_event(
                 "sap_connect_end",
                 "failure",
@@ -726,7 +766,9 @@ class ConnectionView(ft.Container):
 
     def _on_auth_mode_change(self, e):
         """React to auth-mode changes."""
-        if self.auth_mode_dropdown.value == AUTH_MODE_STORED and not self.state.keyring_status.get("available"):
+        if self.auth_mode_dropdown.value == AUTH_MODE_STORED and not self.state.keyring_status.get(
+            "available"
+        ):
             self.auth_mode_dropdown.value = AUTH_MODE_MANUAL
             self._set_local_status(
                 f"Stored credentials unavailable: {self.state.keyring_status.get('reason', 'Keyring unavailable')}",
@@ -755,12 +797,16 @@ class ConnectionView(ft.Container):
             return
 
         if auth_mode == AUTH_MODE_STORED and not username:
-            self._set_local_status("Username is required for stored credentials", hpe.ERROR, "error")
+            self._set_local_status(
+                "Username is required for stored credentials", hpe.ERROR, "error"
+            )
             return
 
         connection_label = selected_connection.get("name") or selected_connection.get("sid")
         default_name = f"{connection_label}_{username}" if username else connection_label
-        name = self._loaded_profile.get("name", default_name) if self._loaded_profile else default_name
+        name = (
+            self._loaded_profile.get("name", default_name) if self._loaded_profile else default_name
+        )
         credential_ref = build_credential_ref(name)
         previous_profile = self._loaded_profile or {}
 
@@ -772,7 +818,9 @@ class ConnectionView(ft.Container):
             elif not existing_password:
                 self._set_local_status("Enter a password to store securely", hpe.ERROR, "error")
                 return
-        elif previous_profile.get("auth_mode") == AUTH_MODE_STORED and previous_profile.get("credential_ref"):
+        elif previous_profile.get("auth_mode") == AUTH_MODE_STORED and previous_profile.get(
+            "credential_ref"
+        ):
             deleted = delete_password(previous_profile["credential_ref"])
             audit_event(
                 "credential_delete",
@@ -862,7 +910,9 @@ class ConnectionView(ft.Container):
             return
 
         if not selected_connection.get("name"):
-            self._set_local_status("Selected SAP system is missing a SAP Logon entry name", hpe.ERROR, "error")
+            self._set_local_status(
+                "Selected SAP system is missing a SAP Logon entry name", hpe.ERROR, "error"
+            )
             return
 
         self._set_local_status("Opening SAP connection...", hpe.CYAN, "info")
@@ -870,7 +920,9 @@ class ConnectionView(ft.Container):
         self.connect_btn.disabled = True
         self._page.update()
 
-        thread = threading.Thread(target=self._connect_worker, args=(selected_connection,), daemon=True)
+        thread = threading.Thread(
+            target=self._connect_worker, args=(selected_connection,), daemon=True
+        )
         thread.start()
 
     def _update_indicator(self, connected: bool, user: str = ""):

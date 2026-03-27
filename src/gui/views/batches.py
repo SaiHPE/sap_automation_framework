@@ -1,6 +1,7 @@
 """
 Batches view - Create and manage transaction batches with scheduling.
 """
+
 from datetime import time
 import logging
 from typing import List
@@ -8,7 +9,13 @@ from typing import List
 import flet as ft
 
 from src.gui import hpe_colors as hpe
-from src.gui.components.common import InlineStatus, apply_panel_style, build_empty_state, build_section_header, show_confirm_dialog
+from src.gui.components.common import (
+    InlineStatus,
+    apply_panel_style,
+    build_empty_state,
+    build_section_header,
+    show_confirm_dialog,
+)
 from src.gui.layout import DESKTOP_BREAKPOINTS
 
 logger = logging.getLogger(__name__)
@@ -181,7 +188,9 @@ class BatchesView(ft.Container):
                     ft.Divider(height=10),
                     ft.ResponsiveRow(
                         controls=[
-                            ft.Container(content=self.schedule_enabled, col={"sm": 12, "md": 7, "lg": 7}),
+                            ft.Container(
+                                content=self.schedule_enabled, col={"sm": 12, "md": 7, "lg": 7}
+                            ),
                             ft.Container(
                                 content=ft.Row(
                                     [self.add_time_btn],
@@ -303,14 +312,20 @@ class BatchesView(ft.Container):
             )
         else:
             for batch in batches:
-                next_run = get_next_run_time(batch.name) if batch.schedule_times and batch.enabled else "Manual"
+                next_run = (
+                    get_next_run_time(batch.name)
+                    if batch.schedule_times and batch.enabled
+                    else "Manual"
+                )
                 selected = batch.name == self._current_batch_name
                 tile = ft.Container(
                     content=ft.Column(
                         [
                             ft.Row(
                                 [
-                                    ft.Text(batch.name, size=14, weight=ft.FontWeight.W_600, expand=True),
+                                    ft.Text(
+                                        batch.name, size=14, weight=ft.FontWeight.W_600, expand=True
+                                    ),
                                     ft.Icon(
                                         ft.Icons.CHECK_CIRCLE,
                                         size=16,
@@ -332,7 +347,9 @@ class BatchesView(ft.Container):
                     ),
                     padding=ft.Padding.all(14),
                     border_radius=16,
-                    bgcolor=ft.Colors.with_opacity(0.12 if selected else 0.05, hpe.HPE_GREEN if selected else hpe.WHITE),
+                    bgcolor=ft.Colors.with_opacity(
+                        0.12 if selected else 0.05, hpe.HPE_GREEN if selected else hpe.WHITE
+                    ),
                     border=ft.border.all(
                         1,
                         ft.Colors.with_opacity(0.24, hpe.HPE_GREEN if selected else hpe.WHITE),
@@ -480,7 +497,9 @@ class BatchesView(ft.Container):
                 from src.services.batch_runner import run_batch
 
                 logger.info(f"Starting batch runner for: {name}")
-                selected_connection = self.state.active_connection if self.state.sap_connected else None
+                selected_connection = (
+                    self.state.active_connection if self.state.sap_connected else None
+                )
                 result = run_batch(
                     name,
                     session=None,
@@ -492,11 +511,15 @@ class BatchesView(ft.Container):
 
                 if result.status == "success":
                     pdf_summary = f" PDF: {result.pdf_path}" if result.pdf_path else ""
-                    self._set_editor_status(f"Batch completed successfully.{pdf_summary}", "success")
+                    self._set_editor_status(
+                        f"Batch completed successfully.{pdf_summary}", "success"
+                    )
                 elif result.status == "partial":
                     self._set_editor_status("Batch completed with some errors", "warning")
                 else:
-                    self._set_editor_status(f"Batch failed: {result.error or 'Unknown error'}", "error")
+                    self._set_editor_status(
+                        f"Batch failed: {result.error or 'Unknown error'}", "error"
+                    )
 
             except Exception as ex:
                 logger.exception(f"Error running batch: {ex}")

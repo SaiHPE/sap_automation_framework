@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: ".python-version"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Derive release metadata
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "EVIDENCE_BUNDLE_NAME=$tag-${{ github.run_number }}" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Sync release environment
+        run: uv sync --locked --no-dev --group release
+
+      - name: Verify lockfile
+        run: uv lock --check
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup --yes --no-progress
+          }
+
+      - name: Create release evidence bundle
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools\release\new_release_evidence_bundle.ps1 `
+            -Version $env:RELEASE_VERSION `
+            -Commit "${{ github.sha }}" `
+            -Tag $env:RELEASE_TAG `
+            -BundleName $env:EVIDENCE_BUNDLE_NAME
+
+      - name: Export dependency evidence
+        shell: pwsh
+        run: |
+          $pythonExe = Join-Path $PWD ".venv\Scripts\python.exe"
+          $dependencyOutput = Join-Path $PWD "reports\release_evidence\$env:EVIDENCE_BUNDLE_NAME\01_dependencies"
+
+          powershell -ExecutionPolicy Bypass -File tools\release\export_dependency_manifest.ps1 `
+            -PythonExecutable $pythonExe `
+            -OutputDirectory $dependencyOutput
+
+          powershell -ExecutionPolicy Bypass -File tools\release\run_dependency_audit.ps1 `
+            -PythonExecutable $pythonExe `
+            -OutputDirectory $dependencyOutput `
+            -CreateDispositionStub `
+            -FailOnFindings
+
+          powershell -ExecutionPolicy Bypass -File tools\release\generate_sbom.ps1 `
+            -PythonExecutable $pythonExe `
+            -OutputDirectory $dependencyOutput
+
+      - name: Build packaged executables
+        shell: pwsh
+        run: |
+          $pythonExe = Join-Path $PWD ".venv\Scripts\python.exe"
+          powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -PythonExecutable $pythonExe
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File tools\release\build_installer.ps1 -Version $env:RELEASE_VERSION
+
+      - name: Stage release assets
+        shell: pwsh
+        run: |
+          $bundlePath = Join-Path $PWD "reports\release_evidence\$env:EVIDENCE_BUNDLE_NAME"
+          powershell -ExecutionPolicy Bypass -File tools\release\stage_release_assets.ps1 `
+            -ReleaseVersion $env:RELEASE_VERSION `
+            -BundlePath $bundlePath
+
+          $evidenceZip = Join-Path $PWD "out\release_assets\$env:RELEASE_VERSION\SAP_Automation-$env:RELEASE_VERSION-evidence.zip"
+          if (Test-Path -LiteralPath $evidenceZip) {
+            Remove-Item -LiteralPath $evidenceZip -Force
+          }
+
+          Compress-Archive `
+            -Path (Join-Path $PWD "reports\release_evidence\$env:EVIDENCE_BUNDLE_NAME\*") `
+            -DestinationPath $evidenceZip `
+            -CompressionLevel Optimal
+
+          "EVIDENCE_ZIP=$evidenceZip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sap-automation-${{ env.RELEASE_VERSION }}
+          path: |
+            dist\SAP_Automation.exe
+            dist\SAP_Automation_KeyringSmoke.exe
+            dist\SHA256SUMS.txt
+            dist\installer\SAP_Automation-${{ env.RELEASE_VERSION }}-setup.exe
+            out\release_assets\${{ env.RELEASE_VERSION }}\release-assets-manifest.json
+            ${{ env.EVIDENCE_ZIP }}
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:RELEASE_TAG `
+            "dist\installer\SAP_Automation-$env:RELEASE_VERSION-setup.exe" `
+            "dist\SHA256SUMS.txt" `
+            "dist\SAP_Automation_KeyringSmoke.exe" `
+            "$env:EVIDENCE_ZIP" `
+            --generate-notes `
+            --title "SAP Automation $env:RELEASE_VERSION"

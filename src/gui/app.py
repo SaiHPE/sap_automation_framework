@@ -2,6 +2,7 @@
 SAP Automation v3.0 - Main GUI Application
 Clean modular design with separate views.
 """
+
 import atexit
 import flet as ft
 import logging
@@ -73,11 +74,12 @@ def main(page: ft.Page):
     # Start scheduler (auto-resumes scheduled batches)
     try:
         from src.services.scheduler import start_scheduler
+
         start_scheduler()
         logger.info("Scheduler started - scheduled batches will auto-resume")
     except Exception as e:
         logger.warning(f"Failed to start scheduler: {e}")
-    
+
     # Navigation rail state
     current_view = {"index": 0}
 
@@ -92,7 +94,9 @@ def main(page: ft.Page):
 
     connection_metric = MetricTile("Connection")
     system_metric = MetricTile("Active System", accent=hpe.CYAN, icon=ft.Icons.DNS)
-    profiles_metric = MetricTile("Saved Profiles", accent=hpe.HPE_GREEN, icon=ft.Icons.BOOKMARK_BORDER)
+    profiles_metric = MetricTile(
+        "Saved Profiles", accent=hpe.HPE_GREEN, icon=ft.Icons.BOOKMARK_BORDER
+    )
     history_metric = MetricTile("Recent Runs", accent=hpe.WARNING, icon=ft.Icons.HISTORY_OUTLINED)
 
     summary_strip = ft.ResponsiveRow(
@@ -179,7 +183,13 @@ def main(page: ft.Page):
             latest_entry = state.history[0]
             latest_tcode = latest_entry.get("transaction", "Run")
             latest_status = latest_entry.get("status", "Unknown")
-            history_color = hpe.HPE_GREEN if latest_status == "Success" else hpe.ERROR if latest_status == "Error" else hpe.WARNING
+            history_color = (
+                hpe.HPE_GREEN
+                if latest_status == "Success"
+                else hpe.ERROR
+                if latest_status == "Error"
+                else hpe.WARNING
+            )
             history_metric.set_state(
                 value=str(len(state.history)),
                 detail=f"Latest run: {latest_tcode} ({latest_status}).",
@@ -415,14 +425,21 @@ def main(page: ft.Page):
                             ),
                             ft.Column(
                                 [
-                                    ft.Text(APP_TITLE, size=22, weight=ft.FontWeight.W_700, color=hpe.WHITE),
+                                    ft.Text(
+                                        APP_TITLE,
+                                        size=22,
+                                        weight=ft.FontWeight.W_700,
+                                        color=hpe.WHITE,
+                                    ),
                                     header_support_text,
                                 ],
                                 spacing=4,
                                 tight=True,
                                 expand=True,
                             ),
-                            ft.Text("HPE", size=14, weight=ft.FontWeight.W_600, color=hpe.JADE_GREEN),
+                            ft.Text(
+                                "HPE", size=14, weight=ft.FontWeight.W_600, color=hpe.JADE_GREEN
+                            ),
                         ],
                         spacing=12,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,

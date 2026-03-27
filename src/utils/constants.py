@@ -1,6 +1,7 @@
 """
 Constants for SAP Automation Framework.
 """
+
 import os
 from pathlib import Path
 

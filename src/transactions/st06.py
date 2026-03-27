@@ -2,6 +2,7 @@
 ST06 Operating System Monitor transaction handler.
 Exports the active ST06 result list to a managed Excel file.
 """
+
 from pathlib import Path
 import logging
 import subprocess
@@ -42,7 +43,9 @@ class ST06Transaction:
         if export_path:
             return export_path
 
-        logger.info("ST06 native export did not produce a managed file, trying manual extraction...")
+        logger.info(
+            "ST06 native export did not produce a managed file, trying manual extraction..."
+        )
         return ST06Transaction._manual_extract(session)
 
     @staticmethod
@@ -89,7 +92,9 @@ class ST06Transaction:
     @staticmethod
     def _find_recent_export(output_dir: Path, prefix: str, started_at: float) -> Path | None:
         """Find a recently created export file when SAP saves without an explicit path dialog."""
-        matches = sorted(output_dir.glob(f"{prefix}_*.xlsx"), key=lambda path: path.stat().st_mtime, reverse=True)
+        matches = sorted(
+            output_dir.glob(f"{prefix}_*.xlsx"), key=lambda path: path.stat().st_mtime, reverse=True
+        )
         for path in matches:
             try:
                 if path.stat().st_mtime >= started_at - 1:
@@ -181,7 +186,10 @@ class ST06Transaction:
         if not columns:
             try:
                 col_count = shell.ColumnCount
-                columns = [shell.GetColumnKey(i) if hasattr(shell, "GetColumnKey") else f"Col{i}" for i in range(col_count)]
+                columns = [
+                    shell.GetColumnKey(i) if hasattr(shell, "GetColumnKey") else f"Col{i}"
+                    for i in range(col_count)
+                ]
             except Exception:
                 columns = []
 

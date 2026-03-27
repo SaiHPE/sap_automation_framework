@@ -1,6 +1,7 @@
 """
 Settings view for retention and audit configuration.
 """
+
 import flet as ft
 
 from src.config.settings import Settings, save_settings
@@ -33,8 +34,12 @@ class SettingsView(ft.Container):
             max_lines=2,
             overflow=ft.TextOverflow.ELLIPSIS,
         )
-        self.keyring_status_card = self._build_health_card("Credential Storage", self._keyring_status_text(), "keyring")
-        self.audit_status_card = self._build_health_card("Audit Logging", self._audit_status_text(), "audit")
+        self.keyring_status_card = self._build_health_card(
+            "Credential Storage", self._keyring_status_text(), "keyring"
+        )
+        self.audit_status_card = self._build_health_card(
+            "Audit Logging", self._audit_status_text(), "audit"
+        )
 
         self.export_retention = ft.TextField(
             label="Export Retention (days)",
@@ -76,7 +81,10 @@ class SettingsView(ft.Container):
         storage_card = ft.Container(
             content=ft.Column(
                 [
-                    build_section_header("Managed Storage", "Application-owned data is stored locally under Local AppData."),
+                    build_section_header(
+                        "Managed Storage",
+                        "Application-owned data is stored locally under Local AppData.",
+                    ),
                     ft.Text("Storage Root", size=13, weight=ft.FontWeight.W_600),
                     self.storage_root_text,
                 ],
@@ -90,7 +98,9 @@ class SettingsView(ft.Container):
         health_card = ft.Container(
             content=ft.Column(
                 [
-                    build_section_header("Operational Health", "Review local credential and audit readiness."),
+                    build_section_header(
+                        "Operational Health", "Review local credential and audit readiness."
+                    ),
                     self.keyring_status_card,
                     self.audit_status_card,
                 ],
@@ -104,12 +114,21 @@ class SettingsView(ft.Container):
         retention_card = ft.Container(
             content=ft.Column(
                 [
-                    build_section_header("Retention Controls", "Adjust managed export, history, and debug log retention."),
+                    build_section_header(
+                        "Retention Controls",
+                        "Adjust managed export, history, and debug log retention.",
+                    ),
                     ft.ResponsiveRow(
                         controls=[
-                            ft.Container(content=self.export_retention, col={"sm": 12, "md": 12, "lg": 12}),
-                            ft.Container(content=self.history_retention, col={"sm": 12, "md": 12, "lg": 12}),
-                            ft.Container(content=self.debug_log_retention, col={"sm": 12, "md": 12, "lg": 12}),
+                            ft.Container(
+                                content=self.export_retention, col={"sm": 12, "md": 12, "lg": 12}
+                            ),
+                            ft.Container(
+                                content=self.history_retention, col={"sm": 12, "md": 12, "lg": 12}
+                            ),
+                            ft.Container(
+                                content=self.debug_log_retention, col={"sm": 12, "md": 12, "lg": 12}
+                            ),
                         ],
                         columns=12,
                         breakpoints=DESKTOP_BREAKPOINTS,
@@ -205,8 +224,12 @@ class SettingsView(ft.Container):
 
     def _refresh_health_cards(self):
         """Refresh the rendered health cards after a settings save."""
-        self.keyring_status_card = self._build_health_card("Credential Storage", self._keyring_status_text(), "keyring")
-        self.audit_status_card = self._build_health_card("Audit Logging", self._audit_status_text(), "audit")
+        self.keyring_status_card = self._build_health_card(
+            "Credential Storage", self._keyring_status_text(), "keyring"
+        )
+        self.audit_status_card = self._build_health_card(
+            "Audit Logging", self._audit_status_text(), "audit"
+        )
 
     def _on_save(self, e):
         """Persist settings and refresh audit health."""
@@ -244,7 +267,9 @@ class SettingsView(ft.Container):
 
     def _on_cleanup(self, e):
         """Run a local retention cleanup immediately."""
-        summary = run_retention_cleanup(Settings.from_dict(self.state.settings), trigger_mode="manual")
+        summary = run_retention_cleanup(
+            Settings.from_dict(self.state.settings), trigger_mode="manual"
+        )
         self._set_local_status(
             f"Cleanup complete: exports={summary['exports_removed']}, history={summary['history_removed']}, logs={summary['logs_removed']}",
             "success",

@@ -1,13 +1,19 @@
 """
 Transaction view - Run SAP transactions section.
 """
+
 from pathlib import Path
 import logging
 
 import flet as ft
 
 from src.gui import hpe_colors as hpe
-from src.gui.components.common import InlineStatus, apply_panel_style, build_empty_state, build_section_header
+from src.gui.components.common import (
+    InlineStatus,
+    apply_panel_style,
+    build_empty_state,
+    build_section_header,
+)
 from src.gui.layout import DASHBOARD_BREAKPOINTS
 from src.services.history_service import add_history_entry
 from src.utils.audit import audit_event, audit_scope, build_audit_context, create_operation_id
@@ -47,7 +53,12 @@ class TransactionView(ft.Container):
             content=ft.Row(
                 [
                     ft.Icon(ft.Icons.PLAY_ARROW, size=18),
-                    ft.Text("Run Transaction", max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, no_wrap=True),
+                    ft.Text(
+                        "Run Transaction",
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                        no_wrap=True,
+                    ),
                 ],
                 spacing=6,
                 tight=True,
@@ -155,7 +166,9 @@ class TransactionView(ft.Container):
                 ft.Container(
                     content=ft.Column(
                         [
-                            ft.Text("Run failed", size=13, weight=ft.FontWeight.W_600, color=hpe.ERROR),
+                            ft.Text(
+                                "Run failed", size=13, weight=ft.FontWeight.W_600, color=hpe.ERROR
+                            ),
                             ft.Text(error, size=12, color=hpe.TEXT_SECONDARY),
                         ],
                         spacing=6,
@@ -264,7 +277,9 @@ class TransactionView(ft.Container):
                 allow_ready_session_without_user=True,
             )
             if not session:
-                raise RuntimeError("Active SAP session is no longer available. Reconnect and try again.")
+                raise RuntimeError(
+                    "Active SAP session is no longer available. Reconnect and try again."
+                )
 
             if current_user:
                 self.state.current_user = current_user
@@ -371,7 +386,9 @@ class TransactionView(ft.Container):
         self.run_btn.disabled = not self.state.sap_connected
         self._page.update()
 
-    def _add_history(self, tcode: str, status: str, excel=None, screenshot=None, pdf=None, error=None):
+    def _add_history(
+        self, tcode: str, status: str, excel=None, screenshot=None, pdf=None, error=None
+    ):
         """Add entry to execution history."""
         entry = add_history_entry(
             transaction=tcode,
@@ -381,5 +398,7 @@ class TransactionView(ft.Container):
             pdf=pdf,
             error=error,
         )
-        self.state.history = [entry] + [item for item in self.state.history if item.get("id") != entry.get("id")]
+        self.state.history = [entry] + [
+            item for item in self.state.history if item.get("id") != entry.get("id")
+        ]
         self.state.notify_history_update()

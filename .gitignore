@@ -39,6 +39,7 @@ logs/*.log
 
 # Session and temp files
 *.lock
+!uv.lock
 *.tmp
 *.temp
 *.bak

@@ -126,7 +126,7 @@ These can still cause failures even when the application code is behaving correc
 - There is no automated functional regression test suite.
 - Current automated validation is limited to packaging checks and the keyring smoke test.
 - Code signing still depends on runner-side signing material and is not validated locally in this repository.
-- `run_gui.bat` is developer-specific and not suitable as a client deployment artifact.
+- There is no separate launcher wrapper in the repository; source runs are expected through `uv run python src\gui\app.py`.
 
 ## 5. Unsupported or Removed Expectations
 

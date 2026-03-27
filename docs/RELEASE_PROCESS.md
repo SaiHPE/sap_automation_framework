@@ -151,4 +151,4 @@ For developers only:
 - install dependencies with `uv sync --locked --group dev`
 - run from source with `uv run python src\gui\app.py`
 
-`run_gui.bat` exists as a developer convenience script, but it is not the recommended client deployment mechanism.
+Source-based development should use `uv run python src\gui\app.py`.

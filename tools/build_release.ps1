@@ -22,13 +22,12 @@ $distRoot = Join-Path $repoRoot "dist"
 Write-Host "Cleaning previous build artifacts..."
 Remove-Item $pyInstallerBuildRoot -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item $distRoot -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item SAP_Automation_KeyringSmoke.spec -Force -ErrorAction SilentlyContinue
 
 Write-Host "Building SAP Automation GUI package..."
 & $PythonExecutable -m PyInstaller SAP_Automation.spec --noconfirm --workpath $pyInstallerBuildRoot --distpath $distRoot
 
 Write-Host "Building keyring smoke-test package..."
-& $PythonExecutable -m PyInstaller tools\keyring_smoke_test.py --name SAP_Automation_KeyringSmoke --onefile --console --noconfirm --workpath $pyInstallerBuildRoot --distpath $distRoot
+& $PythonExecutable -m PyInstaller tools\keyring_smoke_test.py --name SAP_Automation_KeyringSmoke --onefile --console --noconfirm --workpath $pyInstallerBuildRoot --distpath $distRoot --specpath $pyInstallerBuildRoot
 
 Write-Host "Running packaged keyring smoke test..."
 & "$distRoot\SAP_Automation_KeyringSmoke.exe"

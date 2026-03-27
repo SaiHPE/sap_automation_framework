@@ -237,7 +237,7 @@ def run_batch(
 def _run_single_transaction(tcode: str, session) -> TransactionResult:
     """Run a single transaction and collect results."""
     from src.core.screenshot import capture_sap_window
-    from src.transactions.sm50 import SM50Transaction
+    from src.transactions.registry import run_transaction
 
     start_time = time.time()
     result = TransactionResult(tcode=tcode, status="error")
@@ -258,39 +258,14 @@ def _run_single_transaction(tcode: str, session) -> TransactionResult:
         except Exception as e:
             logger.warning(f"Screenshot failed for {tcode}: {e}")
 
-        if tcode == "SM50":
-            try:
-                result.excel_path = SM50Transaction.run(session)
-                import pandas as pd
+        try:
+            result.excel_path = run_transaction(tcode, session)
+            import pandas as pd
 
-                if result.excel_path and result.excel_path.exists():
-                    result.data = pd.read_excel(result.excel_path)
-            except Exception as e:
-                logger.warning(f"Data extraction failed for {tcode}: {e}")
-
-        elif tcode == "SM51":
-            try:
-                from src.transactions.sm51 import SM51Transaction
-
-                result.excel_path = SM51Transaction.run(session)
-                import pandas as pd
-
-                if result.excel_path and result.excel_path.exists():
-                    result.data = pd.read_excel(result.excel_path)
-            except Exception as e:
-                logger.warning(f"Data extraction failed for {tcode}: {e}")
-
-        elif tcode == "ST06":
-            try:
-                from src.transactions.st06 import ST06Transaction
-
-                result.excel_path = ST06Transaction.run(session)
-                import pandas as pd
-
-                if result.excel_path and result.excel_path.exists():
-                    result.data = pd.read_excel(result.excel_path)
-            except Exception as e:
-                logger.warning(f"Data extraction failed for {tcode}: {e}")
+            if result.excel_path and result.excel_path.exists():
+                result.data = pd.read_excel(result.excel_path)
+        except Exception as e:
+            logger.warning(f"Data extraction failed for {tcode}: {e}")
 
         result.status = "success"
         audit_event("transaction_end", "success")

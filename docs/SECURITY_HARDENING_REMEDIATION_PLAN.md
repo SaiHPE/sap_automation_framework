@@ -23,7 +23,7 @@ The next client-facing release should not proceed until the following baseline o
 - a release evidence bundle is assembled and archived
 - a manual signing procedure and signing evidence requirement are documented
 - a minimum release validation suite is defined and attached to the release evidence bundle
-- manual validation covers `SM50`, `SM51`, and `ST06`
+- manual validation covers `SM50`, `SM51`, `ST06`, and `DB02`
 - failure-mode validation is documented for the known environment and runtime dependencies
 - release notes, exception templates, and client handoff evidence are defined
 
@@ -165,12 +165,12 @@ The next client-facing release should not proceed until the following baseline o
 - Dependencies: none
 - Evidence of completion: completed validation worksheet in the release evidence bundle.
 
-### `VT-02` Transaction Validation Matrix for `SM50`, `SM51`, and `ST06`
+### `VT-02` Transaction Validation Matrix for `SM50`, `SM51`, `ST06`, and `DB02`
 
 - Addresses checklist items: `VAL-03`, `VAL-04`, `VAL-05`, `VAL-06`, `VAL-07`, `VAL-08`
 - Problem: the release checklist expects manual validation, but the exact matrix for transaction coverage and export outputs is not defined.
 - Current state: the supported scope is documented, but the validation steps for each supported transaction and output combination are not standardized.
-- Target state: the release process includes a repeatable transaction validation matrix covering `SM50`, `SM51`, and `ST06`, plus screenshots, PDF output where enabled, batch execution, and scheduling where applicable.
+- Target state: the release process includes a repeatable transaction validation matrix covering `SM50`, `SM51`, `ST06`, and `DB02`, plus screenshots, PDF output where enabled, batch execution, and scheduling where applicable.
 - Priority: `P0`
 - Owner role: `engineering`
 - Concrete deliverable: manual validation matrix template with pass/fail capture and evidence expectations.

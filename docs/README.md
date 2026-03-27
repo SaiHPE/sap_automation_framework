@@ -23,7 +23,7 @@ The older high-level and low-level design documents were removed because they no
 
 SAP Automation is a Windows desktop application for:
 - connecting to SAP GUI through configured SAP Logon entries
-- running monitoring transactions `SM50`, `SM51`, and `ST06`
+- running monitoring transactions `SM50`, `SM51`, `ST06`, and `DB02`
 - exporting local Excel, screenshot, and optional PDF outputs
 - creating scheduled batches
 - retaining data locally under `%LOCALAPPDATA%\SAP Automation\`

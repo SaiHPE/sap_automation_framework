@@ -2,7 +2,7 @@
 
 ## What This Application Does
 
-SAP Automation is a Windows desktop application for running the supported SAP monitoring transactions `SM50`, `SM51`, and `ST06`, then storing outputs locally for operator review.
+SAP Automation is a Windows desktop application for running the supported SAP monitoring transactions `SM50`, `SM51`, `ST06`, and `DB02`, then storing outputs locally for operator review.
 
 ## What You Need Before Running It
 
@@ -57,7 +57,7 @@ Common locations:
 
 - Scheduled runs depend on SAP GUI and a usable logged-in SAP session.
 - Central log retention and SIEM integration are outside the application and depend on the client environment.
-- Only the supported transactions `SM50`, `SM51`, and `ST06` are in scope.
+- Only the supported transactions `SM50`, `SM51`, `ST06`, and `DB02` are in scope.
 
 ## Support
 

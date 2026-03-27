@@ -17,15 +17,11 @@ from src.gui.components.common import (
     show_confirm_dialog,
 )
 from src.gui.layout import DESKTOP_BREAKPOINTS
+from src.transactions.registry import SUPPORTED_TRANSACTIONS
 
 logger = logging.getLogger(__name__)
 
-# Only transactions that are actually implemented
-AVAILABLE_TRANSACTIONS = [
-    ("SM50", "Work Process Overview"),
-    ("SM51", "Application Server Overview"),
-    ("ST06", "Operating System Monitor"),
-]
+AVAILABLE_TRANSACTIONS = [(item.code, item.label) for item in SUPPORTED_TRANSACTIONS]
 
 
 class BatchesView(ft.Container):
@@ -307,7 +303,7 @@ class BatchesView(ft.Container):
                 build_empty_state(
                     ft.Icons.SCHEDULE_SEND_OUTLINED,
                     "No batches created",
-                    "Create a batch to group SM50, SM51, and ST06 runs into a saved schedule.",
+                    "Create a batch to group SM50, SM51, ST06, and DB02 runs into a saved schedule.",
                 )
             )
         else:

@@ -39,6 +39,7 @@
 | `SM50` validation | | |
 | `SM51` validation | | |
 | `ST06` validation | | |
+| `DB02` validation | | |
 | Excel export | | |
 | Screenshot output | | |
 | PDF output | | |

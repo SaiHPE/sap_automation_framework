@@ -70,7 +70,7 @@ What each area contains:
 ## 4. What Data Is Generated and Where It Goes
 
 Generated artifacts:
-- Excel exports from `SM50`, `SM51`, or `ST06`
+- Excel exports from `SM50`, `SM51`, `ST06`, or `DB02`
 - screenshots of the SAP window
 - optional single-run PDF reports
 - batch PDF reports

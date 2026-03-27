@@ -34,7 +34,7 @@ Primary owners:
 | ID | Control | Status | Owner | Evidence |
 |----|---------|--------|-------|----------|
 | `SCP-01` | Product and client materials describe SAP Automation as a Windows desktop SAP monitoring automation tool. | `implemented` | `release-owner` | `docs/ARCHITECTURE.md`, `docs/CLIENT_PRESENTATION_DRAFT.md`, client-facing release notes or slide deck |
-| `SCP-02` | Supported transaction scope is described as `SM50`, `SM51`, and `ST06` only. | `implemented` | `release-owner` | `docs/ARCHITECTURE.md`, `docs/CURRENT_STATE_AND_LIMITATIONS.md`, release notes |
+| `SCP-02` | Supported transaction scope is described as `SM50`, `SM51`, `ST06`, and `DB02` only. | `implemented` | `release-owner` | `docs/ARCHITECTURE.md`, `docs/CURRENT_STATE_AND_LIMITATIONS.md`, release notes |
 | `SCP-03` | Release materials do not describe the application as a web app, email notification platform, or general-purpose SAP extraction tool. | `implemented` | `release-owner` | `docs/CURRENT_STATE_AND_LIMITATIONS.md`, `docs/CLIENT_PRESENTATION_DRAFT.md` |
 | `SCP-04` | Release materials do not describe the application as `IRAP certified`. | `implemented` | `release-owner` | `docs/SECURITY_AND_DATA_HANDLING.md`, client-facing messaging review |
 | `SCP-05` | Client wording uses `IRAP-aligned operating model` only in the limited sense documented in the security materials. | `implemented` | `release-owner` | `docs/SECURITY_AND_DATA_HANDLING.md`, release notes or slide deck |
@@ -130,7 +130,7 @@ Primary owners:
 |----|---------|--------|-------|----------|
 | `VAL-01` | The packaged EXE starts on a target workstation without Python installed. | `implemented` | `engineering` | Manual validation record |
 | `VAL-02` | The connection flow works in the intended release authentication mode. | `implemented` | `engineering` | Manual validation record |
-| `VAL-03` | `SM50`, `SM51`, and `ST06` run successfully in the target environment. | `implemented` | `engineering` | Manual validation record |
+| `VAL-03` | `SM50`, `SM51`, `ST06`, and `DB02` run successfully in the target environment. | `implemented` | `engineering` | Manual validation record |
 | `VAL-04` | Excel export behavior is verified in the target environment. | `implemented` | `engineering` | Manual validation record |
 | `VAL-05` | Screenshot behavior is verified if enabled for the release. | `implemented` | `engineering` | Manual validation record |
 | `VAL-06` | Optional PDF output is verified if enabled for the release. | `implemented` | `engineering` | Manual validation record |

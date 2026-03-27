@@ -18,7 +18,7 @@ The application is designed around:
 Supported end-user functions:
 - connect to SAP using a configured SAP Logon entry
 - authenticate with `manual`, `stored_credential`, or `sso`
-- run `SM50`, `SM51`, and `ST06`
+- run `SM50`, `SM51`, `ST06`, and `DB02`
 - create Excel exports, screenshots, and optional PDF reports
 - create and run scheduled batches
 - browse and delete exports
@@ -90,7 +90,7 @@ Not part of the current runtime architecture:
 - secure credential store/delete operations
 
 `src/gui/views/transaction.py`
-- interactive execution of `SM50`, `SM51`, and `ST06`
+- interactive execution of `SM50`, `SM51`, `ST06`, and `DB02`
 - reacquires a fresh SAP session in the current thread before calling `StartTransaction`
 
 `src/gui/views/batches.py`
@@ -144,6 +144,11 @@ Not part of the current runtime architecture:
 - handles `ST06` operating system monitor exports
 - tries SAP-native export flows first
 - falls back to manual grid or clipboard extraction when needed
+
+`src/transactions/db02.py`
+- navigates `DB02` to `Space -> Databases`
+- tries the native Excel export flow first
+- falls back to grid or clipboard extraction with control snapshot logging for troubleshooting
 
 ### 4.4 Service Layer
 

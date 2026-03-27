@@ -97,7 +97,7 @@ Before distributing a client build:
 - confirm `%LOCALAPPDATA%\SAP Automation\` is being used for config, exports, logs, and temp storage
 - confirm no passwords are written to JSON files, history, or debug logs
 - confirm Windows Event Log auditing works when enabled
-- confirm supported transactions `SM50`, `SM51`, and `ST06` run correctly in the target environment
+- confirm supported transactions `SM50`, `SM51`, `ST06`, and `DB02` run correctly in the target environment
 - confirm the packaged EXE starts without Python installed on the target machine
 - complete the release validation worksheet, transaction validation matrix, and failure-mode worksheet inside the release evidence bundle
 

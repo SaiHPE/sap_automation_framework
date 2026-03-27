@@ -9,7 +9,7 @@ This repository reflects the current application state as of March 26, 2026.
 The current shipped scope is intentionally narrow:
 - SAP GUI connection management using SAP Logon entries
 - Authentication modes: `manual`, `stored_credential`, and `sso`
-- Supported transactions: `SM50`, `SM51`, and `ST06`
+- Supported transactions: `SM50`, `SM51`, `ST06`, and `DB02`
 - Local exports: Excel, screenshots, and optional PDF reports
 - Batch creation and scheduled batch execution
 - Local retention cleanup for exports, history, and debug logs
@@ -18,7 +18,7 @@ The current shipped scope is intentionally narrow:
 Not in scope for the current version:
 - SMTP/email notifications
 - Office macros or Excel VBA
-- Transactions beyond `SM50`, `SM51`, and `ST06`
+- Transactions beyond `SM50`, `SM51`, `ST06`, and `DB02`
 - Non-Windows deployment
 
 ## Storage and Security Model

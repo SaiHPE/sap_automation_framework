@@ -4,6 +4,7 @@ Transaction view - Run SAP transactions section.
 
 from pathlib import Path
 import logging
+import time
 
 import flet as ft
 
@@ -16,6 +17,7 @@ from src.gui.components.common import (
 )
 from src.gui.layout import DASHBOARD_BREAKPOINTS
 from src.services.history_service import add_history_entry
+from src.transactions.registry import SUPPORTED_TRANSACTIONS, run_transaction
 from src.utils.audit import audit_event, audit_scope, build_audit_context, create_operation_id
 
 logger = logging.getLogger(__name__)
@@ -38,11 +40,10 @@ class TransactionView(ft.Container):
         self.tcode_dropdown = ft.Dropdown(
             label="Transaction",
             options=[
-                ft.dropdown.Option(key="SM50", text="SM50 - Work Process Overview"),
-                ft.dropdown.Option(key="SM51", text="SM51 - Application Server Overview"),
-                ft.dropdown.Option(key="ST06", text="ST06 - Operating System Monitor"),
+                ft.dropdown.Option(key=item.code, text=item.option_text)
+                for item in SUPPORTED_TRANSACTIONS
             ],
-            value="SM50",
+            value=SUPPORTED_TRANSACTIONS[0].code,
             expand=True,
         )
 
@@ -88,7 +89,7 @@ class TransactionView(ft.Container):
                 build_empty_state(
                     ft.Icons.INSERT_CHART_OUTLINED,
                     "No transaction run yet",
-                    "Run SM50, SM51, or ST06 to generate Excel, screenshot, and optional PDF outputs.",
+                    "Run SM50, SM51, ST06, or DB02 to generate Excel, screenshot, and optional PDF outputs.",
                 )
             ],
             spacing=8,
@@ -296,29 +297,11 @@ class TransactionView(ft.Container):
 
             with audit_scope(context):
                 audit_event("transaction_start", "started")
-
                 session.StartTransaction(tcode)
-
-                import time
-
                 time.sleep(2)
-
-                if tcode == "SM50":
-                    from src.transactions.sm50 import SM50Transaction
-
-                    excel_path = SM50Transaction.run(session)
-                elif tcode == "SM51":
-                    from src.transactions.sm51 import SM51Transaction
-
-                    excel_path = SM51Transaction.run(session)
-                elif tcode == "ST06":
-                    from src.transactions.st06 import ST06Transaction
-
-                    excel_path = ST06Transaction.run(session)
-
+                excel_path = run_transaction(tcode, session)
                 if self.screenshot_check.value:
                     from src.core.screenshot import capture_sap_window
-
                     screenshot_path = capture_sap_window(prefix=tcode)
 
                 if self.pdf_check.value and excel_path:

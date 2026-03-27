@@ -34,6 +34,12 @@ Use this matrix to close `VT-02` and the transaction coverage controls in the ch
 | `ST06` | PDF output if enabled | PDF file is created and readable | | | |
 | `ST06` | Batch inclusion if used | Batch run completes successfully | | | |
 | `ST06` | Scheduled execution if used | Scheduled run completes successfully in target environment | | | |
+| `DB02` | Connect and run transaction | SAP transaction opens and Space -> Databases data is captured | | | |
+| `DB02` | Excel export | Excel file is created and opens correctly | | | |
+| `DB02` | Screenshot capture if enabled | Screenshot file is created and viewable | | | |
+| `DB02` | PDF output if enabled | PDF file is created and readable | | | |
+| `DB02` | Batch inclusion if used | Batch run completes successfully | | | |
+| `DB02` | Scheduled execution if used | Scheduled run completes successfully in target environment | | | |
 
 ## Output Review
 

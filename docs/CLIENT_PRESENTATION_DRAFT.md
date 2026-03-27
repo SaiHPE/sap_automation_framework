@@ -23,7 +23,7 @@ Use this draft to build a short client-facing PowerPoint. It is written for an a
 
 **Bullets**
 - Automates SAP monitoring transactions from a packaged Windows desktop application
-- Current implemented transactions are `SM50`, `SM51`, and `ST06`
+- Current implemented transactions are `SM50`, `SM51`, `ST06`, and `DB02`
 - Captures monitoring outputs into Excel, screenshots, and optional PDF reports
 - Supports manual runs and scheduled monitoring batches
 
@@ -154,7 +154,7 @@ Use this draft to build a short client-facing PowerPoint. It is written for an a
 - Current Scope and Assumptions
 
 **Bullets**
-- Current transaction scope is monitoring only: `SM50`, `SM51`, and `ST06`
+- Current transaction scope is monitoring only: `SM50`, `SM51`, `ST06`, and `DB02`
 - No automatic external transfer of report content is implemented
 - Central audit retention depends on the client's Windows Event Forwarding or SIEM setup
 - Endpoint hardening and workstation access control remain client-managed controls

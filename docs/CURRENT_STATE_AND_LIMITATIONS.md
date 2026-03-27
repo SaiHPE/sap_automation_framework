@@ -35,6 +35,7 @@ Working now:
 - `SM50` can be started and exported
 - `SM51` can be started and exported
 - `ST06` can be started and exported
+- `DB02` can be started and exported
 - single interactive runs can produce:
   - Excel
   - screenshot
@@ -107,7 +108,7 @@ These can still cause failures even when the application code is behaving correc
 
 ### 4.1 Functional Limitations
 
-- Only `SM50`, `SM51`, and `ST06` are implemented.
+- Only `SM50`, `SM51`, `ST06`, and `DB02` are implemented.
 - There is no email notification feature in the current application.
 - There is no Office automation or VBA macro usage.
 - There is no database backend; metadata is stored in JSON files.

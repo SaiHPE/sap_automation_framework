@@ -33,7 +33,9 @@ from src.gui import hpe_colors as hpe
 from src.gui.components.common import (
     InlineStatus,
     apply_panel_style,
+    build_action_content,
     build_section_header,
+    set_action_button_busy,
     show_confirm_dialog,
 )
 from src.gui.layout import DESKTOP_BREAKPOINTS
@@ -106,11 +108,7 @@ class ConnectionView(ft.Container):
         )
 
         self.connect_btn = ft.ElevatedButton(
-            content=ft.Row(
-                [ft.Icon(ft.Icons.LINK, size=18), ft.Text("Connect")],
-                spacing=6,
-                tight=True,
-            ),
+            content=build_action_content(ft.Icons.LINK, "Connect"),
             on_click=self._on_connect_click,
             style=ft.ButtonStyle(
                 bgcolor=hpe.HPE_GREEN,
@@ -418,6 +416,21 @@ class ConnectionView(ft.Container):
             return self._loaded_profile["credential_ref"]
         return build_credential_ref(self._current_profile_name())
 
+    def _stored_credential_exists(self, profile: Optional[Dict] = None) -> bool:
+        """Return whether the active or provided profile has a saved credential."""
+        profile_data = profile or self._loaded_profile or {}
+        credential_ref = (
+            profile_data.get("credential_ref")
+            or build_credential_ref(profile_data.get("name", self._current_profile_name()))
+        ).strip()
+        if not credential_ref or not self.state.keyring_status.get("available"):
+            return False
+        try:
+            return bool(get_password(credential_ref))
+        except Exception:
+            logger.debug("Failed to probe Windows Credential Manager", exc_info=True)
+            return False
+
     def _credential_status_text(self) -> str:
         """Return the current credential status helper text."""
         auth_mode = self._selected_auth_mode()
@@ -425,8 +438,16 @@ class ConnectionView(ft.Container):
             if not self.state.keyring_status.get("available"):
                 reason = self.state.keyring_status.get("reason", "Keyring unavailable")
                 return f"Stored credentials disabled: {reason}"
-            if self._loaded_profile and self._loaded_profile.get("credential_ref"):
-                return "Credential stored securely in Windows Credential Manager."
+            if self._stored_credential_exists():
+                return (
+                    "Stored password is ready in Windows Credential Manager. "
+                    "Leave the field blank to keep it."
+                )
+            if self._loaded_profile:
+                return (
+                    "No stored password was found for this profile. "
+                    "Enter a password and save to restore it."
+                )
             return "Password will be stored securely in Windows Credential Manager when you save."
         if auth_mode == AUTH_MODE_SSO:
             return "SSO/SAP login mode does not persist secrets."
@@ -437,14 +458,31 @@ class ConnectionView(ft.Container):
         auth_mode = self._selected_auth_mode()
         self.password_field.visible = auth_mode != AUTH_MODE_SSO
         self.password_field.disabled = auth_mode == AUTH_MODE_SSO
+        self.password_field.hint_text = None
         if auth_mode == AUTH_MODE_STORED:
-            self.password_field.label = "Password (save to keyring)"
+            self.password_field.label = "Password (stored securely)"
+            if self._stored_credential_exists():
+                self.password_field.hint_text = (
+                    "Stored password ready. Enter a new password only if you want to replace it."
+                )
+            else:
+                self.password_field.hint_text = "Enter a password to store securely."
         elif auth_mode == AUTH_MODE_SSO:
             self.password_field.label = "Password (not used in SSO)"
             self.password_field.value = ""
         else:
             self.password_field.label = "Password (session only)"
         self.credential_status.value = self._credential_status_text()
+
+    def _set_connect_button_busy(self, busy: bool):
+        """Apply immediate visual feedback to the connect action."""
+        set_action_button_busy(
+            self.connect_btn,
+            busy=busy,
+            icon=ft.Icons.LINK,
+            label="Connect",
+            busy_label="Connecting...",
+        )
 
     def _update_profiles_state(self):
         """Reload profiles into shared state and refresh the dropdown."""
@@ -521,6 +559,12 @@ class ConnectionView(ft.Container):
                         details={"reason": "no_stored_credential"},
                     )
                     return
+                self._set_local_status(
+                    f"Using stored credential for {username or 'selected user'}...",
+                    hpe.CYAN,
+                    "info",
+                )
+                self._page.update()
             elif auth_mode == AUTH_MODE_MANUAL:
                 password = self.password_field.value or ""
 
@@ -717,7 +761,7 @@ class ConnectionView(ft.Container):
                 details={"error": str(ex)[:240]},
             )
         finally:
-            self.connect_btn.disabled = False
+            self._set_connect_button_busy(False)
             self.state.show_progress(False)
             self._page.update()
             pythoncom.CoUninitialize()
@@ -750,7 +794,21 @@ class ConnectionView(ft.Container):
         self.delete_profile_btn.visible = True
         self._apply_auth_mode_ui()
         self._refresh_selected_system_summary()
-        self._set_local_status(f"Loaded profile: {profile['name']}", hpe.CYAN, "info")
+        if auth_mode == AUTH_MODE_STORED:
+            if self._stored_credential_exists(profile):
+                self._set_local_status(
+                    f"Loaded profile: {profile['name']}. Stored credential ready.",
+                    hpe.HPE_GREEN,
+                    "success",
+                )
+            else:
+                self._set_local_status(
+                    f"Loaded profile: {profile['name']}. Stored credential not found; save a new password.",
+                    hpe.WARNING,
+                    "warning",
+                )
+        else:
+            self._set_local_status(f"Loaded profile: {profile['name']}", hpe.CYAN, "info")
 
     def _on_system_select(self, e):
         """Handle system selection."""
@@ -850,7 +908,15 @@ class ConnectionView(ft.Container):
         self.delete_profile_btn.visible = True
         self._apply_auth_mode_ui()
         self._refresh_selected_system_summary()
-        self._set_local_status(f"Profile '{name}' saved", hpe.HPE_GREEN, "success")
+        if auth_mode == AUTH_MODE_STORED:
+            status_message = (
+                f"Profile '{name}' saved. Stored password updated."
+                if password
+                else f"Profile '{name}' saved. Existing stored password retained."
+            )
+        else:
+            status_message = f"Profile '{name}' saved"
+        self._set_local_status(status_message, hpe.HPE_GREEN, "success")
         audit_event("profile_save", "success", sap_user=username)
         self._page.update()
 
@@ -917,7 +983,7 @@ class ConnectionView(ft.Container):
 
         self._set_local_status("Opening SAP connection...", hpe.CYAN, "info")
         self.state.show_progress(True)
-        self.connect_btn.disabled = True
+        self._set_connect_button_busy(True)
         self._page.update()
 
         thread = threading.Thread(

@@ -4,6 +4,7 @@ Transaction view - Run SAP transactions section.
 
 from pathlib import Path
 import logging
+import threading
 import time
 
 import flet as ft
@@ -12,8 +13,10 @@ from src.gui import hpe_colors as hpe
 from src.gui.components.common import (
     InlineStatus,
     apply_panel_style,
+    build_action_content,
     build_empty_state,
     build_section_header,
+    set_action_button_busy,
 )
 from src.gui.layout import DASHBOARD_BREAKPOINTS
 from src.services.history_service import add_history_entry
@@ -51,19 +54,7 @@ class TransactionView(ft.Container):
         self.pdf_check = ft.Checkbox(label="Generate PDF report", value=False)
 
         self.run_btn = ft.ElevatedButton(
-            content=ft.Row(
-                [
-                    ft.Icon(ft.Icons.PLAY_ARROW, size=18),
-                    ft.Text(
-                        "Run Transaction",
-                        max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                        no_wrap=True,
-                    ),
-                ],
-                spacing=6,
-                tight=True,
-            ),
+            content=build_action_content(ft.Icons.PLAY_ARROW, "Run Transaction"),
             on_click=self._on_run_click,
             disabled=not self.state.sap_connected,
             width=220,
@@ -242,6 +233,17 @@ class TransactionView(ft.Container):
         )
         self._page.update()
 
+    def _set_run_button_busy(self, busy: bool, tcode: str = ""):
+        """Apply clear visual feedback while a transaction is running."""
+        busy_label = f"Running {tcode}..." if busy and tcode else "Running..."
+        set_action_button_busy(
+            self.run_btn,
+            busy=busy,
+            icon=ft.Icons.PLAY_ARROW,
+            label="Run Transaction",
+            busy_label=busy_label,
+        )
+
     def _on_run_click(self, e):
         """Handle run button click."""
         if not self.state.sap_connected or not self.state.active_connection:
@@ -253,11 +255,25 @@ class TransactionView(ft.Container):
             self._set_local_status("Select a transaction to run", hpe.ERROR, "error")
             return
 
-        self._set_local_status(f"Running {tcode}...", hpe.CYAN, "info")
+        self._set_local_status(f"Starting {tcode}...", hpe.CYAN, "info")
         self.state.show_progress(True)
-        self.run_btn.disabled = True
+        self._set_run_button_busy(True, tcode)
         self._page.update()
 
+        worker = threading.Thread(
+            target=self._run_transaction_worker,
+            args=(tcode, bool(self.screenshot_check.value), bool(self.pdf_check.value)),
+            daemon=True,
+        )
+        worker.start()
+
+    def _run_transaction_worker(
+        self,
+        tcode: str,
+        capture_screenshot: bool,
+        generate_pdf: bool,
+    ):
+        """Execute a transaction off the UI thread so feedback remains responsive."""
         excel_path = None
         screenshot_path = None
         pdf_path = None
@@ -297,18 +313,26 @@ class TransactionView(ft.Container):
 
             with audit_scope(context):
                 audit_event("transaction_start", "started")
+                self._set_local_status(f"Running {tcode} in SAP...", hpe.CYAN, "info")
+                self._page.update()
                 session.StartTransaction(tcode)
                 time.sleep(2)
                 excel_path = run_transaction(tcode, session)
-                if self.screenshot_check.value:
+                if capture_screenshot:
                     from src.core.screenshot import capture_sap_window
 
+                    self._set_local_status(
+                        f"{tcode} exported. Capturing screenshot...", hpe.CYAN, "info"
+                    )
+                    self._page.update()
                     screenshot_path = capture_sap_window(prefix=tcode)
 
-                if self.pdf_check.value and excel_path:
+                if generate_pdf and excel_path:
                     from src.export.pdf import create_report
                     import pandas as pd
 
+                    self._set_local_status(f"{tcode} exported. Generating PDF...", hpe.CYAN, "info")
+                    self._page.update()
                     df = pd.read_excel(excel_path)
                     pdf_path = create_report(
                         title=f"SAP {tcode} Report",
@@ -367,6 +391,7 @@ class TransactionView(ft.Container):
         )
 
         self.state.show_progress(False)
+        self._set_run_button_busy(False)
         self.run_btn.disabled = not self.state.sap_connected
         self._page.update()
 

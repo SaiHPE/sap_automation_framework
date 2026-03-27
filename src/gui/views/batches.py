@@ -12,8 +12,10 @@ from src.gui import hpe_colors as hpe
 from src.gui.components.common import (
     InlineStatus,
     apply_panel_style,
+    build_action_content,
     build_empty_state,
     build_section_header,
+    set_action_button_busy,
     show_confirm_dialog,
 )
 from src.gui.layout import DESKTOP_BREAKPOINTS
@@ -121,14 +123,7 @@ class BatchesView(ft.Container):
         )
 
         self.run_now_btn = ft.OutlinedButton(
-            content=ft.Row(
-                [
-                    ft.Icon(ft.Icons.PLAY_ARROW, size=18),
-                    ft.Text("Run Now"),
-                ],
-                spacing=6,
-                tight=True,
-            ),
+            content=build_action_content(ft.Icons.PLAY_ARROW, "Run Now"),
             on_click=self._on_run_batch,
             disabled=True,
         )
@@ -472,6 +467,16 @@ class BatchesView(ft.Container):
             confirm_text="Delete batch",
         )
 
+    def _set_run_now_busy(self, busy: bool):
+        """Reflect immediate progress when a batch run is starting."""
+        set_action_button_busy(
+            self.run_now_btn,
+            busy=busy,
+            icon=ft.Icons.PLAY_ARROW,
+            label="Run Now",
+            busy_label="Running batch...",
+        )
+
     def _on_run_batch(self, e):
         """Run the current batch immediately."""
         if not self._current_batch_name:
@@ -483,7 +488,8 @@ class BatchesView(ft.Container):
         logger.info(f"Run Now clicked for batch: {name}")
 
         self._set_editor_status(f"Running batch '{name}'...", "info")
-        self.run_now_btn.disabled = True
+        self.state.show_progress(True)
+        self._set_run_now_busy(True)
         self._page.update()
 
         import threading
@@ -521,7 +527,9 @@ class BatchesView(ft.Container):
                 logger.exception(f"Error running batch: {ex}")
                 self._set_editor_status(f"Error: {str(ex)}", "error")
             finally:
-                self.run_now_btn.disabled = False
+                self.state.show_progress(False)
+                self._set_run_now_busy(False)
+                self.run_now_btn.disabled = not bool(self._current_batch_name)
                 self._page.update()
 
         thread = threading.Thread(target=run_batch_thread, daemon=True)

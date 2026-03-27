@@ -1,4 +1,7 @@
-from src.core.credentials import AUTH_MODE_MANUAL
+import json
+from types import SimpleNamespace
+
+from src.core.credentials import AUTH_MODE_MANUAL, AUTH_MODE_STORED
 import src.config.profiles as profiles
 
 
@@ -28,3 +31,56 @@ def test_add_update_and_delete_profile_round_trip(tmp_path, monkeypatch):
 
     assert profiles.delete_profile("Prod")
     assert profiles.load_profiles() == []
+
+
+def test_load_profiles_migrates_legacy_passwords_to_keyring(tmp_path, monkeypatch):
+    storage_path = tmp_path / "profiles.json"
+    storage_path.write_text(
+        json.dumps(
+            [
+                {
+                    "name": "Prod",
+                    "system": "PRD",
+                    "user": "demo",
+                    "password": "secret-value",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    migrated = {}
+
+    monkeypatch.setattr(profiles, "PROFILES_FILE", storage_path)
+    monkeypatch.setattr(
+        profiles,
+        "check_keyring_backend",
+        lambda: SimpleNamespace(available=True, backend_name="tests.backend"),
+    )
+    monkeypatch.setattr(
+        profiles,
+        "store_password",
+        lambda credential_ref, password: migrated.setdefault(credential_ref, password),
+    )
+
+    loaded = profiles.load_profiles()
+
+    assert len(loaded) == 1
+    assert loaded[0].auth_mode == AUTH_MODE_STORED
+    assert loaded[0].credential_ref == "Prod"
+    assert loaded[0].legacy_password == ""
+    assert migrated == {"Prod": "secret-value"}
+
+    persisted = json.loads(storage_path.read_text(encoding="utf-8"))
+    assert persisted == [
+        {
+            "name": "Prod",
+            "system": "PRD",
+            "sid": "",
+            "client": "100",
+            "user": "demo",
+            "language": "EN",
+            "auth_mode": AUTH_MODE_STORED,
+            "credential_ref": "Prod",
+        }
+    ]

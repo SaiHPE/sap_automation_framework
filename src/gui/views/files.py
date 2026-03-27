@@ -26,6 +26,37 @@ from src.utils.constants import EXPORTS_EXCEL_DIR, EXPORTS_PDF_DIR, EXPORTS_SCRE
 
 logger = logging.getLogger(__name__)
 
+_MANAGED_FILE_EXTENSIONS = {
+    "excel": {".xlsx", ".xlsm", ".xls"},
+    "screenshots": {".png", ".jpg", ".jpeg"},
+    "pdf": {".pdf"},
+}
+
+
+def _is_lock_artifact(file_path: Path) -> bool:
+    """Return True for temporary lock files created by Office/LibreOffice."""
+    name = file_path.name.lower()
+    return (
+        name.startswith("~$")
+        or name.startswith(".~lock.")
+        or name.endswith(".tmp")
+        or name.endswith(".bak")
+        or name.endswith("#")
+    )
+
+
+def list_managed_files(folder: Path, category: str, limit: int = 20) -> list[Path]:
+    """Return recent managed files for a category, excluding temp artifacts."""
+    allowed_extensions = _MANAGED_FILE_EXTENSIONS.get(category, set())
+    files = [
+        file_path
+        for file_path in folder.iterdir()
+        if file_path.is_file()
+        and file_path.suffix.lower() in allowed_extensions
+        and not _is_lock_artifact(file_path)
+    ]
+    return sorted(files, key=lambda path: path.stat().st_mtime, reverse=True)[:limit]
+
 
 class FilesView(ft.Container):
     """Files browser section."""
@@ -149,7 +180,7 @@ class FilesView(ft.Container):
         folder.mkdir(parents=True, exist_ok=True)
         self.folder_hint.value = f"Folder: {folder}"
 
-        files = sorted(folder.glob("*.*"), key=lambda f: f.stat().st_mtime, reverse=True)[:20]
+        files = list_managed_files(folder, self.current_folder, limit=20)
         folder_name = {
             "excel": "Excel exports",
             "screenshots": "screenshots",

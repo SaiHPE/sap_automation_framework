@@ -200,6 +200,52 @@ def build_meta_chip(
     )
 
 
+def build_action_content(
+    icon: str,
+    label: str,
+    *,
+    busy: bool = False,
+    busy_label: Optional[str] = None,
+) -> ft.Control:
+    """Create consistent button content for idle and busy states."""
+    if busy:
+        return ft.Row(
+            [
+                ft.ProgressRing(width=16, height=16, stroke_width=2, color=hpe.WHITE),
+                ft.Text(busy_label or label, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+            ],
+            spacing=8,
+            tight=True,
+        )
+
+    return ft.Row(
+        [
+            ft.Icon(icon, size=18),
+            ft.Text(label, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
+        ],
+        spacing=6,
+        tight=True,
+    )
+
+
+def set_action_button_busy(
+    button,
+    *,
+    busy: bool,
+    icon: str,
+    label: str,
+    busy_label: Optional[str] = None,
+):
+    """Swap a button between its idle and busy visual states."""
+    button.content = build_action_content(
+        icon,
+        label,
+        busy=busy,
+        busy_label=busy_label,
+    )
+    button.disabled = busy
+
+
 def show_confirm_dialog(
     page: ft.Page,
     title: str,

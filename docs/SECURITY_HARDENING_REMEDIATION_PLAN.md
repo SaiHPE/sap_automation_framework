@@ -4,7 +4,7 @@ This document is the internal engineering and operations roadmap for SAP Automat
 
 Use this document together with [Application Security and Release Checklist](APPLICATION_SECURITY_AND_RELEASE_CHECKLIST.md). The checklist is the release-signoff artifact. This document explains how the open checklist items will be closed, in what order, and what evidence is required.
 
-Repo status note: the repository now contains `pyproject.toml`, `uv.lock`, SBOM and audit generation scripts, installer-packaging helpers, GitHub Actions workflows, and initial offline automated tests. This plan remains the backlog for release-by-release use, approval, trusted signing material, and any controls that still require operational closure.
+Repo status note: the repository now contains `pyproject.toml`, `uv.lock`, SBOM and audit generation scripts, executable-packaging helpers, GitHub Actions workflows, and initial offline automated tests. This plan remains the backlog for release-by-release use, approval, trusted signing material, and any controls that still require operational closure.
 
 ## 1. Prioritization
 

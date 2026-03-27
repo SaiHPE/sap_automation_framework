@@ -23,7 +23,7 @@ Before the client receives artifacts:
 ## 3. Client Handoff Minimum Set
 
 The client should receive only the approved handoff set:
-- signed primary executable or installer
+- signed primary executable
 - signed keyring smoke-test executable if required for target-machine validation
 - `SHA256SUMS.txt`
 - release notes

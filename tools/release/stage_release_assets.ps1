@@ -26,7 +26,6 @@ if (-not $OutputRoot) {
 
 $stageRoot = Ensure-Directory -Path (Join-Path $OutputRoot $ReleaseVersion)
 $binariesDir = Ensure-Directory -Path (Join-Path $stageRoot "binaries")
-$installerDir = Ensure-Directory -Path (Join-Path $stageRoot "installer")
 $evidenceDir = Ensure-Directory -Path (Join-Path $stageRoot "evidence")
 
 $binaryArtifacts = @(
@@ -38,13 +37,6 @@ $binaryArtifacts = @(
 foreach ($artifact in $binaryArtifacts) {
     if (Test-Path -LiteralPath $artifact) {
         Copy-Item -LiteralPath $artifact -Destination $binariesDir -Force
-    }
-}
-
-$installerSourceDir = Join-Path $DistDirectory "installer"
-if (Test-Path -LiteralPath $installerSourceDir) {
-    Get-ChildItem -Path $installerSourceDir -File | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination $installerDir -Force
     }
 }
 

@@ -76,7 +76,7 @@ Working now:
 - SHA-256 checksums are generated for release artifacts
 - `pyproject.toml` and `uv.lock` define the reviewed dependency input
 - release evidence tooling generates dependency manifests, vulnerability scan output, and SBOM files
-- GitHub Actions exists for lock verification, linting, tests, release evidence generation, build, installer packaging, and GitHub Release publication
+- GitHub Actions exists for lock verification, linting, tests, release evidence generation, executable build, and GitHub Release publication
 
 ## 2. What Was Fixed in the Current Hardening / Stabilization Cycle
 

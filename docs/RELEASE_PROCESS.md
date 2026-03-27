@@ -25,7 +25,6 @@ Each packaged build produces:
 - `dist\SAP_Automation.exe`
 - `dist\SAP_Automation_KeyringSmoke.exe`
 - `dist\SHA256SUMS.txt`
-- `dist\installer\SAP_Automation-<version>-setup.exe` when Inno Setup is available
 
 ## 2.1 Locked Dependency Inputs
 
@@ -131,13 +130,12 @@ This repository does not currently implement:
 
 The repository now contains GitHub automation under `.github/workflows/`:
 - `ci.yml` verifies the lockfile, runs Ruff, and runs pytest on Windows
-- `release.yml` builds tagged Windows releases from `uv.lock`, generates dependency evidence, generates an SBOM, packages the installer, stages release assets, and publishes a GitHub Release
+- `release.yml` builds tagged Windows releases from `uv.lock`, generates dependency evidence, generates an SBOM, stages executable assets, and publishes a GitHub Release
 
 Current hosted-runner prerequisites:
 - GitHub-hosted Windows runner
 - Python from `.python-version`
 - `uv` installed by `astral-sh/setup-uv`
-- Inno Setup installed on the runner, or `INNO_SETUP_COMPILER` pointing to `ISCC.exe`
 
 Advanced signing remains outside the default GitHub workflow and should be added only when trusted signing material and approval boundaries are ready.
 

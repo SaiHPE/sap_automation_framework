@@ -79,17 +79,11 @@ uv run pre-commit install
 
 ## Packaging
 
-Build the packaged artifacts:
+Build the packaged executables:
 
 ```powershell
 uv sync --locked --no-dev --group release
 powershell -ExecutionPolicy Bypass -File tools\build_release.ps1 -PythonExecutable .venv\Scripts\python.exe
-```
-
-Build the installer when Inno Setup is available on the release machine or runner:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\release\build_installer.ps1 -Version <version>
 ```
 
 That build script:
@@ -101,7 +95,7 @@ That build script:
 
 GitHub automation now lives under `.github/workflows/`:
 - `ci.yml` for lock verification, Ruff, and pytest
-- `release.yml` for tagged Windows release builds, dependency evidence, SBOM generation, installer creation, artifact staging, and GitHub Release publication
+- `release.yml` for tagged Windows release builds, dependency evidence, SBOM generation, executable staging, and GitHub Release publication
 
 Manual release-evidence tooling lives under `tools\release\`. The current release-control docs and templates live under `docs\release_governance\` and `docs\release_templates\`. Advanced signing remains a separate operational step and is intentionally not part of the default GitHub release workflow yet.
 

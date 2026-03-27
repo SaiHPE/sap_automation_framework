@@ -7,9 +7,8 @@ It is the baseline control for `BRI-02` until signing is automated in a protecte
 ## 1. Scope
 
 Artifacts that must be signed before client distribution:
-- the primary client-facing executable or installer
+- the primary client-facing executable
 - `SAP_Automation_KeyringSmoke.exe` if it will be provided outside engineering
-- any future client-facing installer bootstrapper or setup executable
 
 ## 2. Pre-Signing Preconditions
 
@@ -24,11 +23,10 @@ Before signing begins, confirm:
 
 1. Record the release version, commit or tag, and artifact list in the release evidence bundle.
 2. Record pre-signing hashes for all artifacts that will be signed.
-3. Sign the inner executables first.
-4. If an installer is used, build the installer after the inner binaries are finalized and then sign the installer last.
-5. Verify signatures on every signed artifact.
-6. Regenerate `SHA256SUMS.txt` after signing if the artifact bytes changed.
-7. Archive the signing record, verification output, and post-signing hashes in the release evidence bundle.
+3. Sign the client-facing executables.
+4. Verify signatures on every signed artifact.
+5. Regenerate `SHA256SUMS.txt` after signing if the artifact bytes changed.
+6. Archive the signing record, verification output, and post-signing hashes in the release evidence bundle.
 
 ## 4. Minimum Retained Evidence
 
@@ -66,4 +64,4 @@ Use the release evidence bundle to record:
 For the longer-term automated model:
 - use a dedicated signing boundary separate from the build environment
 - prefer remote signing or a managed signing service over exporting certificate material to developer workstations
-- sign the final installer that will be handed to the client, not just the unpackaged EXE
+- sign the final executable artifacts that will be handed to the client

@@ -15,7 +15,7 @@ Use this checklist to close `BRI-03`, `HND-01`, and `HND-02`.
 
 | Artifact | Included | Reference |
 |----------|----------|-----------|
-| Signed `SAP_Automation.exe` or approved installer | | |
+| Signed `SAP_Automation.exe` | | |
 | Signed `SAP_Automation_KeyringSmoke.exe` if needed | | |
 | `SHA256SUMS.txt` generated after signing | | |
 | Release notes | | |

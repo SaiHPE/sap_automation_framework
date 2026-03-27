@@ -169,7 +169,7 @@ The following statements should remain explicit in client discussions:
 - Central retention, forwarding, monitoring, and review of audit logs remain client-environment responsibilities.
 - Scheduled execution currently depends on SAP GUI and a usable logged-in SAP session.
 - The repository does not currently include a full automated functional regression suite.
-- The repository now contains automated installer, staging, and GitHub Release publication support, but client-trusted code-signing material and release approvals still remain operational controls.
+- The repository now contains automated executable staging and GitHub Release publication support, but client-trusted code-signing material and release approvals still remain operational controls.
 - Direct dependency declarations live in `pyproject.toml`, while the reviewed locked release input lives in `uv.lock`.
 
 ## 12. Release Signoff Record

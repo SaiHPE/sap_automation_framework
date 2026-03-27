@@ -16,7 +16,7 @@ The older high-level and low-level design documents were removed because they no
 | [Release Templates](release_templates/README.md) | Fill-in templates for release notes, dependency review, validation, exceptions, and client handoff |
 | [Release Governance](release_governance/README.md) | Controlled manual release guidance for evidence bundles, signing, artifact storage, and handoff |
 | [Elastic Parse Guide](ELASTIC_PARSE_GUIDE.md) | Recommended Filebeat / Elastic decoding for Windows Event Log audit payloads |
-| [Release Process](RELEASE_PROCESS.md) | `uv` lockfile, build, packaging, installer generation, smoke test, GitHub Actions flow, and release-owner responsibilities |
+| [Release Process](RELEASE_PROCESS.md) | `uv` lockfile, executable packaging, smoke test, GitHub Actions flow, and release-owner responsibilities |
 | [Client Presentation Draft](CLIENT_PRESENTATION_DRAFT.md) | Supporting presentation content for client discussions |
 
 ## Current Product Summary

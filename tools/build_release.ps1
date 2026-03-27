@@ -31,6 +31,9 @@ $archiveListing = & $PythonExecutable -m PyInstaller.utils.cliutils.archive_view
 if ($archiveListing -notmatch "flet[\\/]+controls[\\/]+material[\\/]+icons\.json") {
     throw "Packaged SAP_Automation.exe is missing flet/controls/material/icons.json."
 }
+if ($archiveListing -notmatch "flet_desktop[\\/]+app[\\/]+flet[\\/]+flet\.exe") {
+    throw "Packaged SAP_Automation.exe is missing the Flet desktop runtime."
+}
 
 Write-Host "Building keyring smoke-test package..."
 & $PythonExecutable -m PyInstaller tools\keyring_smoke_test.py --name SAP_Automation_KeyringSmoke --onefile --console --noconfirm --workpath $pyInstallerBuildRoot --distpath $distRoot --specpath $pyInstallerBuildRoot

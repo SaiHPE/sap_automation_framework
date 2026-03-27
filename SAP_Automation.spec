@@ -9,12 +9,13 @@ flet_datas = collect_data_files(
         "controls/cupertino/cupertino_icons.json",
     ],
 )
+flet_desktop_datas = collect_data_files("flet_desktop")
 
 a = Analysis(
     ['src\\gui\\app.py'],
     pathex=[],
     binaries=[],
-    datas=flet_datas,
+    datas=flet_datas + flet_desktop_datas,
     hiddenimports=['win32com.client', 'pythoncom', 'pandas', 'openpyxl', 'reportlab', 'keyring', 'PIL', 'apscheduler'],
     hookspath=[],
     hooksconfig={},

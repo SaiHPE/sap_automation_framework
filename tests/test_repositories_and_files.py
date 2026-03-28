@@ -1,12 +1,19 @@
+import json
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 import src.infrastructure.file_gateway as file_gateway_module
 import src.infrastructure.repositories as repositories
-from src.domain.models import HistoryEntry, Profile
+from src.domain.models import FileCategory, HistoryEntry, Profile
 
 
-def test_json_profile_repository_round_trips_and_ignores_invalid_entries(tmp_path, monkeypatch):
+def test_json_profile_repository_round_trips_and_ignores_invalid_entries(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(repositories, "PROFILES_FILE", tmp_path / "profiles.json")
     repo = repositories.JsonProfileRepository()
     profile = Profile(
@@ -24,7 +31,26 @@ def test_json_profile_repository_round_trips_and_ignores_invalid_entries(tmp_pat
 
     repo.save_profile(profile)
     repositories.PROFILES_FILE.write_text(
-        '{\n  "profiles": [\n    {"bad": true},\n    {\n      "id": "profile-1",\n      "name": "PRD Ops",\n      "connection_id": "conn-1",\n      "connection_name": "PRD",\n      "sid": "PRD",\n      "server": "prd.example.local",\n      "client": "100",\n      "username": "demo",\n      "language": "EN",\n      "login_strategy": "existing_session"\n    }\n  ]\n}',
+        json.dumps(
+            {
+                "profiles": [
+                    {"bad": True},
+                    {
+                        "id": "profile-1",
+                        "name": "PRD Ops",
+                        "connection_id": "conn-1",
+                        "connection_name": "PRD",
+                        "sid": "PRD",
+                        "server": "prd.example.local",
+                        "client": "100",
+                        "username": "demo",
+                        "language": "EN",
+                        "login_strategy": "existing_session",
+                    },
+                ]
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
 
@@ -34,7 +60,10 @@ def test_json_profile_repository_round_trips_and_ignores_invalid_entries(tmp_pat
     assert repo.delete_profile("missing-profile") is False
 
 
-def test_json_history_repository_clears_artifact_references(tmp_path, monkeypatch):
+def test_json_history_repository_clears_artifact_references(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(repositories, "HISTORY_FILE", tmp_path / "history.json")
     repo = repositories.JsonHistoryRepository()
     entry = HistoryEntry(
@@ -57,9 +86,12 @@ def test_json_history_repository_clears_artifact_references(tmp_path, monkeypatc
     assert loaded[0].screenshot == entry.screenshot
 
 
-def test_managed_file_gateway_filters_lock_files_and_old_files(tmp_path):
-    gateway = file_gateway_module.ManagedFileGateway()
-    gateway.folder_for_category = lambda category: tmp_path
+def test_managed_file_gateway_filters_lock_files_and_old_files(tmp_path: Path) -> None:
+    class TestManagedFileGateway(file_gateway_module.ManagedFileGateway):
+        def folder_for_category(self, category: FileCategory) -> Path:
+            return tmp_path
+
+    gateway = TestManagedFileGateway()
 
     valid = tmp_path / "ST06_20260327.xlsx"
     lock_file = tmp_path / ".~lock.ST06_20260327.xlsx#"
@@ -74,7 +106,6 @@ def test_managed_file_gateway_filters_lock_files_and_old_files(tmp_path):
     ts = old_time.timestamp()
     old_file.touch()
     Path(old_file).stat()
-    import os
 
     os.utime(old_file, (ts, ts))
 

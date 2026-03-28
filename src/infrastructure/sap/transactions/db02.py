@@ -5,11 +5,11 @@ Exports the Space > Databases result grid to a managed Excel file.
 
 from __future__ import annotations
 
-from collections import deque
-from pathlib import Path
 import logging
 import subprocess
 import time
+from collections import deque
+from pathlib import Path
 
 import pandas as pd
 
@@ -314,7 +314,9 @@ class DB02Transaction:
             except Exception:
                 column_count = ""
             lines.append(
-                f"{index:03d} type={element_type!s:<18} rows={row_count!s:<4} cols={column_count!s:<4} id={element_id} text={texts}"
+                f"{index:03d} type={element_type!s:<18} "
+                f"rows={row_count!s:<4} cols={column_count!s:<4} "
+                f"id={element_id} text={texts}"
             )
 
         logger.info("DB02 control snapshot (%s):\n%s", label, "\n".join(lines))
@@ -595,7 +597,7 @@ class DB02Transaction:
             for line in lines[1:]:
                 values = [value.strip() for value in line.split("\t")]
                 if len(values) == len(headers):
-                    data.append(dict(zip(headers, values)))
+                    data.append(dict(zip(headers, values, strict=False)))
 
             logger.info("DB02 clipboard extraction got %s rows", len(data))
             return data

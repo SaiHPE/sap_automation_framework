@@ -3,16 +3,16 @@ Generic JSON/YAML configuration loader.
 """
 
 import json
+import logging
 from pathlib import Path
 from typing import Any, Optional, Union
-import logging
 
 from src.utils.constants import CONFIG_DIR
 
 logger = logging.getLogger(__name__)
 
 
-def load_json(path: Union[str, Path], default: Optional[Any] = None) -> Any:
+def load_json(path: str | Path, default: Any | None = None) -> Any:
     """
     Load JSON file with fallback to default.
 
@@ -30,7 +30,7 @@ def load_json(path: Union[str, Path], default: Optional[Any] = None) -> Any:
         return default if default is not None else {}
 
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except json.JSONDecodeError as e:
         logger.warning(f"Invalid JSON in {path}: {e}")
@@ -40,7 +40,7 @@ def load_json(path: Union[str, Path], default: Optional[Any] = None) -> Any:
         return default if default is not None else {}
 
 
-def save_json(path: Union[str, Path], data: Any, indent: int = 2) -> bool:
+def save_json(path: str | Path, data: Any, indent: int = 2) -> bool:
     """
     Save data to JSON file.
 

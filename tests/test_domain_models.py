@@ -5,7 +5,7 @@ from src.domain.models import (
 )
 
 
-def test_profile_draft_build_normalizes_fields():
+def test_profile_draft_build_normalizes_fields() -> None:
     profile = ProfileDraft(
         name="  Prod Ops  ",
         connection_id=" conn-1 ",
@@ -29,7 +29,7 @@ def test_profile_draft_build_normalizes_fields():
     assert profile.login_strategy == LOGIN_STRATEGY_EXISTING_SESSION
 
 
-def test_batch_draft_build_normalizes_schedule_and_transactions():
+def test_batch_draft_build_normalizes_schedule_and_transactions() -> None:
     batch = BatchDraft(
         name="  Morning Check  ",
         profile_id=" profile-1 ",

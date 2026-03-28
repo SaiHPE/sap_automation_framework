@@ -3,10 +3,10 @@ ST06 Operating System Monitor transaction handler.
 Exports the active ST06 result list to a managed Excel file.
 """
 
-from pathlib import Path
 import logging
 import subprocess
 import time
+from pathlib import Path
 
 import pandas as pd
 
@@ -16,7 +16,8 @@ from src.utils.constants import EXPORTS_EXCEL_DIR
 logger = logging.getLogger(__name__)
 
 
-# ST06 typically uses a split-shell layout: navigation tree on the left and result list on the right.
+# ST06 typically uses a split-shell layout:
+# navigation tree on the left and result list on the right.
 RESULT_SHELL_PATHS = [
     "wnd[0]/shellcont/shellcont/shell/shellcont[1]/shell",
     "wnd[0]/shellcont[1]/shell",
@@ -243,7 +244,7 @@ class ST06Transaction:
             for line in lines[1:]:
                 values = [value.strip() for value in line.split("\t")]
                 if len(values) == len(headers):
-                    data.append(dict(zip(headers, values)))
+                    data.append(dict(zip(headers, values, strict=False)))
 
             logger.info("ST06 clipboard extraction got %s rows", len(data))
             return data

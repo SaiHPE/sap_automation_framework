@@ -1,7 +1,7 @@
 import src.utils.audit as audit
 
 
-def test_build_audit_context_normalizes_connection_fields():
+def test_build_audit_context_normalizes_connection_fields() -> None:
     context = audit.build_audit_context(
         connection={
             "name": " PROD ",
@@ -27,7 +27,7 @@ def test_build_audit_context_normalizes_connection_fields():
     assert payload["transaction_code"] == "ST06"
 
 
-def test_audit_scope_merges_and_resets_context():
+def test_audit_scope_merges_and_resets_context() -> None:
     assert audit.get_current_audit_context() == {}
 
     with audit.audit_scope(audit.AuditContext(system_name="PRD", transaction_code="SM50")):

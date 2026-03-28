@@ -9,6 +9,7 @@ from src.domain.models import (
     BatchDraft,
     CredentialStatus,
     ExecutionContext,
+    FileCategory,
     FileRecord,
     HealthStatus,
     HistoryEntry,
@@ -74,7 +75,7 @@ class BatchStore:
 @ft.observable
 @dataclass
 class FilesStore:
-    selected_category: str = "excel"
+    selected_category: FileCategory = "excel"
     items: list[FileRecord] = field(default_factory=list)
     current_folder: str = str(APP_DATA_ROOT)
     operation: OperationState = field(default_factory=OperationState.idle)

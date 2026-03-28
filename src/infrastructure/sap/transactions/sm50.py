@@ -3,12 +3,14 @@ SM50 Process Monitor - SAP Work Process Overview.
 Extracts work process data from SM50 transaction using SAP's native export.
 """
 
-from pathlib import Path
-import pandas as pd
-import time
+import glob
 import logging
 import os
-import glob
+import time
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
 
 from src.utils.constants import EXPORTS_EXCEL_DIR
 
@@ -27,7 +29,7 @@ class SM50Transaction:
     """SM50 Work Process Monitor transaction handler."""
 
     @staticmethod
-    def run(session) -> Path:
+    def run(session: Any) -> Path:
         """
         Run SM50 transaction and export data to Excel using SAP native export.
 
@@ -52,7 +54,7 @@ class SM50Transaction:
         return SM50Transaction._manual_extract(session)
 
     @staticmethod
-    def _try_native_export(session) -> Path:
+    def _try_native_export(session: Any) -> Path | None:
         """Use SAP's native Ctrl+Shift+F7 export to spreadsheet."""
         try:
             output_dir = EXPORTS_EXCEL_DIR
@@ -69,7 +71,7 @@ class SM50Transaction:
                     if shell:
                         logger.info(f"Found SM50 table at: {path}")
                         break
-                except:
+                except Exception:
                     continue
 
             if not shell:
@@ -115,7 +117,7 @@ class SM50Transaction:
             return None
 
     @staticmethod
-    def _manual_extract(session) -> Path:
+    def _manual_extract(session: Any) -> Path:
         """Manually extract data from SAP grid cell by cell."""
         from src.export.excel import export_to_excel
 
@@ -127,7 +129,7 @@ class SM50Transaction:
                 if shell:
                     logger.info(f"Found SM50 table at: {path}")
                     break
-            except:
+            except Exception:
                 continue
 
         if not shell:
@@ -141,7 +143,7 @@ class SM50Transaction:
             column_order = shell.ColumnOrder
             columns = list(column_order) if column_order else []
             logger.info(f"Columns from ColumnOrder: {columns}")
-        except:
+        except Exception:
             columns = []
 
         if not columns:
@@ -156,9 +158,9 @@ class SM50Transaction:
                             shell.GetColumnKey(i) if hasattr(shell, "GetColumnKey") else f"COL{i}"
                         )
                         columns.append(col_id)
-                    except:
+                    except Exception:
                         columns.append(f"Col{i}")
-            except:
+            except Exception:
                 columns = [f"Col{i}" for i in range(17)]  # SM50 typically has ~17 columns
 
         logger.info(f"SM50 table: {row_count} rows, {len(columns)} columns")
@@ -194,7 +196,7 @@ class SM50Transaction:
         return export_to_excel(df, EXPORTS_EXCEL_DIR, prefix="SM50")
 
     @staticmethod
-    def _clipboard_extract(shell) -> list:
+    def _clipboard_extract(shell: Any) -> list[dict[str, str]]:
         """Extract data using clipboard (Ctrl+C from grid)."""
         import subprocess
 
@@ -221,7 +223,7 @@ class SM50Transaction:
                     for line in lines[1:]:
                         values = line.split("\t")
                         if len(values) == len(headers):
-                            data.append(dict(zip(headers, values)))
+                            data.append(dict(zip(headers, values, strict=False)))
                     logger.info(f"Clipboard extract got {len(data)} rows")
                     return data
         except Exception as e:

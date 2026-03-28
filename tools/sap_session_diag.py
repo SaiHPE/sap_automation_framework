@@ -15,7 +15,6 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -44,7 +43,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--server",
-        help="Optional host:port to help match the selected connection, for example '10.25.158.121:3201'.",
+        help=(
+            "Optional host:port to help match the selected connection, "
+            "for example '10.25.158.121:3201'."
+        ),
     )
     parser.add_argument(
         "--watch",
@@ -106,7 +108,9 @@ def _run_once(args: argparse.Namespace) -> int:
         if not app:
             print("SAPGUI status        : not available")
             print(
-                "Meaning              : the global SAP GUI scripting engine is not reachable in this process."
+                "Meaning              : "
+                "the global SAP GUI scripting engine "
+                "is not reachable in this process."
             )
             return 1
 

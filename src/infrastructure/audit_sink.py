@@ -1,5 +1,7 @@
 """Audit sink adapter over the existing Windows Event Log helpers."""
 
+from typing import Any
+
 from src.domain.models import HealthStatus, Settings
 from src.utils.audit import audit_event, initialize_audit
 
@@ -11,5 +13,5 @@ class WindowsAuditSink:
         status = initialize_audit(settings)
         return HealthStatus(available=status.available, source=status.source, reason=status.reason)
 
-    def record(self, action: str, result: str, **payload) -> None:
+    def record(self, action: str, result: str, **payload: Any) -> None:
         audit_event(action, result, **payload)

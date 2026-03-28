@@ -63,7 +63,9 @@ def status_surface(operation: OperationState) -> ft.Control:
     )
 
 
-def section_header(title: str, subtitle: str = "", actions: list[ft.Control] | None = None) -> ft.Control:
+def section_header(
+    title: str, subtitle: str = "", actions: list[ft.Control] | None = None
+) -> ft.Control:
     return ft.Row(
         [
             ft.Column(
@@ -98,7 +100,7 @@ def section_card(content: ft.Control, *, padding: int = 18, expand: bool = False
     )
 
 
-def empty_state(icon: str, title: str, message: str) -> ft.Control:
+def empty_state(icon: ft.IconData, title: str, message: str) -> ft.Control:
     return ft.Container(
         content=ft.Column(
             [
@@ -120,8 +122,12 @@ def empty_state(icon: str, title: str, message: str) -> ft.Control:
     )
 
 
-def meta_chip(text: str, color: str = hpe.TEXT_SECONDARY, icon: str | None = None) -> ft.Control:
-    controls = []
+def meta_chip(
+    text: str,
+    color: str = hpe.TEXT_SECONDARY,
+    icon: ft.IconData | None = None,
+) -> ft.Control:
+    controls: list[ft.Control] = []
     if icon:
         controls.append(ft.Icon(icon, size=12, color=color))
     controls.append(
@@ -145,7 +151,13 @@ def meta_chip(text: str, color: str = hpe.TEXT_SECONDARY, icon: str | None = Non
     )
 
 
-def busy_button_content(icon: str, label: str, *, busy: bool, busy_label: str = "Working...") -> ft.Control:
+def busy_button_content(
+    icon: ft.IconData,
+    label: str,
+    *,
+    busy: bool,
+    busy_label: str = "Working...",
+) -> ft.Control:
     if busy:
         return ft.Row(
             [
@@ -175,7 +187,14 @@ def shell_status_bar(message: str, tone: str) -> ft.Control:
     )
 
 
-def stat_tile(title: str, value: str, detail: str, *, icon: str, accent: str) -> ft.Control:
+def stat_tile(
+    title: str,
+    value: str,
+    detail: str,
+    *,
+    icon: ft.IconData,
+    accent: str,
+) -> ft.Control:
     return ft.Container(
         content=ft.Column(
             [
@@ -189,7 +208,9 @@ def stat_tile(title: str, value: str, detail: str, *, icon: str, accent: str) ->
                             bgcolor=ft.Colors.with_opacity(0.10, accent),
                             border=ft.border.all(1, ft.Colors.with_opacity(0.14, accent)),
                         ),
-                        ft.Text(title.upper(), size=10, weight=ft.FontWeight.W_600, color=hpe.TEXT_MUTED),
+                        ft.Text(
+                            title.upper(), size=10, weight=ft.FontWeight.W_600, color=hpe.TEXT_MUTED
+                        ),
                     ],
                     spacing=10,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -219,7 +240,7 @@ def format_timestamp(value: datetime) -> str:
     return value.strftime("%Y-%m-%d %H:%M")
 
 
-def file_kind_style(item: FileRecord) -> tuple[str, str]:
+def file_kind_style(item: FileRecord) -> tuple[ft.IconData, str]:
     if item.category == "excel":
         return ft.Icons.TABLE_CHART, hpe.HPE_GREEN
     if item.category == "pdf":

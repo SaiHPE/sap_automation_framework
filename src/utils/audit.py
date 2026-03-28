@@ -2,29 +2,42 @@
 Audit and Windows Event Log helpers.
 """
 
-from contextlib import contextmanager
-from contextvars import ContextVar
-from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
 import getpass
 import json
 import logging
 import os
-from typing import TYPE_CHECKING, Any, Dict, Iterator, Optional
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+_win32api: Any
+_win32con: Any
+_win32evtlog: Any
+_win32evtlogutil: Any
+_win32security: Any
+
 try:
-    import win32api
-    import win32con
-    import win32evtlog
-    import win32evtlogutil
-    import win32security
+    import win32api as _win32api
+    import win32con as _win32con
+    import win32evtlog as _win32evtlog
+    import win32evtlogutil as _win32evtlogutil
+    import win32security as _win32security
 except Exception:  # pragma: no cover - only triggered when pywin32 is unavailable
-    win32api = None
-    win32con = None
-    win32evtlog = None
-    win32evtlogutil = None
-    win32security = None
+    _win32api = None
+    _win32con = None
+    _win32evtlog = None
+    _win32evtlogutil = None
+    _win32security = None
+
+win32api: Any = _win32api
+win32con: Any = _win32con
+win32evtlog: Any = _win32evtlog
+win32evtlogutil: Any = _win32evtlogutil
+win32security: Any = _win32security
 
 if TYPE_CHECKING:
     from src.domain.models import Settings
@@ -67,14 +80,14 @@ class AuditContext:
     batch_name: str = ""
     trigger_mode: str = ""
 
-    def to_payload(self) -> Dict[str, Any]:
+    def to_payload(self) -> dict[str, Any]:
         """Return a clean payload fragment."""
         return _clean_fields(asdict(self))
 
 
 _audit_status = AuditStatus(False, EVENT_SOURCE, "Not initialized")
-_audit_context_var: ContextVar[Optional[Dict[str, Any]]] = ContextVar("audit_context", default=None)
-_operator_identity_cache: Optional[OperatorIdentity] = None
+_audit_context_var: ContextVar[dict[str, Any] | None] = ContextVar("audit_context", default=None)
+_operator_identity_cache: OperatorIdentity | None = None
 
 
 def create_audit_session_id() -> str:
@@ -89,7 +102,7 @@ def create_operation_id() -> str:
 
 def build_audit_context(
     *,
-    connection: Optional[dict] = None,
+    connection: dict | None = None,
     sap_user: str = "",
     audit_session_id: str = "",
     operation_id: str = "",
@@ -113,15 +126,13 @@ def build_audit_context(
     )
 
 
-def get_current_audit_context() -> Dict[str, Any]:
+def get_current_audit_context() -> dict[str, Any]:
     """Return the currently active audit context."""
     return dict(_audit_context_var.get() or {})
 
 
 @contextmanager
-def audit_scope(
-    context: Optional[AuditContext] = None, **overrides: Any
-) -> Iterator[Dict[str, Any]]:
+def audit_scope(context: AuditContext | None = None, **overrides: Any) -> Iterator[dict[str, Any]]:
     """Apply audit context to nested audit events in the current thread."""
     current = get_current_audit_context()
     merged = dict(current)
@@ -179,9 +190,9 @@ def _event_type_for_result(result: str) -> int:
     return win32evtlog.EVENTLOG_INFORMATION_TYPE if win32evtlog else 0
 
 
-def _clean_fields(fields: Dict[str, Any]) -> Dict[str, Any]:
+def _clean_fields(fields: dict[str, Any]) -> dict[str, Any]:
     """Drop empty values so payloads stay compact and readable."""
-    cleaned: Dict[str, Any] = {}
+    cleaned: dict[str, Any] = {}
     for key, value in fields.items():
         if value is None:
             continue
@@ -228,17 +239,17 @@ def _resolve_operator_identity() -> OperatorIdentity:
     return _operator_identity_cache
 
 
-def _base_payload(action: str, result: str, operator_user: str) -> Dict[str, Any]:
+def _base_payload(action: str, result: str, operator_user: str) -> dict[str, Any]:
     """Build the universal audit payload fields."""
     return {
-        "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "action": action,
         "result": result,
         "operator_user": operator_user,
     }
 
 
-def _write_windows_event(payload: Dict[str, Any], result: str, sid: Any = None) -> None:
+def _write_windows_event(payload: dict[str, Any], result: str, sid: Any = None) -> None:
     """Write a payload to Windows Event Log."""
     if not win32evtlogutil:
         return
@@ -266,9 +277,9 @@ def audit_event(
     transaction_code: str = "",
     batch_name: str = "",
     artifact_type: str = "",
-    file_path: Optional[str] = None,
+    file_path: str | None = None,
     trigger_mode: str = "",
-    details: Optional[dict] = None,
+    details: dict | None = None,
 ) -> None:
     """Emit a structured audit event to Windows Event Log when available."""
     operator = _resolve_operator_identity()

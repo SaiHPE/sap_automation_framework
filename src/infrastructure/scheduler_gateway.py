@@ -1,5 +1,7 @@
 """APScheduler adapter for daily batch scheduling."""
 
+from collections.abc import Callable
+
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -14,7 +16,13 @@ class BackgroundSchedulerGateway:
         if not self._scheduler.running:
             self._scheduler.start()
 
-    def schedule_daily(self, job_id: str, hour: int, minute: int, callback) -> None:
+    def schedule_daily(
+        self,
+        job_id: str,
+        hour: int,
+        minute: int,
+        callback: Callable[[], None],
+    ) -> None:
         self._scheduler.add_job(
             callback,
             CronTrigger(hour=hour, minute=minute),

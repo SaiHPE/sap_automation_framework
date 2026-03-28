@@ -2,22 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import Path
 import logging
 import threading
 import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 from src.core.sap_utils import (
     connection_is_disabled_by_server,
     ensure_running_application,
-    find_matching_connection as sap_find_matching_connection,
     get_running_application,
     get_session_connection_context,
     load_sap_connections,
     session_is_login_screen,
     session_is_ready,
     wait_for_session_element,
+)
+from src.core.sap_utils import (
+    find_matching_connection as sap_find_matching_connection,
 )
 from src.core.screenshot import capture_sap_window
 from src.domain.models import (
@@ -40,21 +43,21 @@ def _normalize(value: str) -> str:
     return (value or "").strip().casefold()
 
 
-def _session_user(session) -> str:
+def _session_user(session: Any) -> str:
     try:
-        return (getattr(getattr(session, "Info"), "User", "") or "").strip()
+        return (getattr(session.Info, "User", "") or "").strip()
     except Exception:
         return ""
 
 
-def _connection_children(connection) -> int:
+def _connection_children(connection: Any) -> int:
     try:
         return int(connection.Children.Count)
     except Exception:
         return 0
 
 
-def _iter_sessions(connection):
+def _iter_sessions(connection: Any):
     for index in range(_connection_children(connection)):
         try:
             yield connection.Children(index)
@@ -62,7 +65,7 @@ def _iter_sessions(connection):
             logger.debug("Failed to inspect SAP session %s", index, exc_info=True)
 
 
-def _find_ready_session_for_user(connection, username: str):
+def _find_ready_session_for_user(connection: Any, username: str):
     expected_user = _normalize(username)
     for session in _iter_sessions(connection):
         if not session_is_ready(session):
@@ -74,14 +77,14 @@ def _find_ready_session_for_user(connection, username: str):
     return None, ""
 
 
-def _find_login_session(connection):
+def _find_login_session(connection: Any):
     for session in _iter_sessions(connection):
         if session_is_login_screen(session):
             return session
     return None
 
 
-def _wait_for_login_session(connection, timeout: int = 30):
+def _wait_for_login_session(connection: Any, timeout: int = 30):
     start = time.time()
     while time.time() - start < timeout:
         session = _find_login_session(connection)
@@ -101,16 +104,16 @@ def _build_connection_context(profile: Profile) -> dict:
     }
 
 
-def _notify(status_callback, message: str, tone: str = "info") -> None:
+def _notify(status_callback: Any, message: str, tone: str = "info") -> None:
     if status_callback:
         status_callback(message, tone)
 
 
 @dataclass(slots=True)
 class SessionResolution:
-    session: object | None
+    session: Any | None
     user: str
-    connection_context: dict
+    connection_context: dict[str, str]
 
 
 class SapGuiGateway:
@@ -164,7 +167,10 @@ class SapGuiGateway:
             if session_resolution.session:
                 return ConnectResult(
                     success=True,
-                    message=f"Connected to {profile.connection_name} as {session_resolution.user or profile.username}",
+                    message=(
+                        f"Connected to {profile.connection_name} as "
+                        f"{session_resolution.user or profile.username}"
+                    ),
                     tone="success",
                     context=self._build_execution_context(
                         profile,
@@ -192,12 +198,18 @@ class SapGuiGateway:
                     tone="error",
                 )
 
-            matching_connection = sap_find_matching_connection(app, _build_connection_context(profile))
-            login_session = _find_login_session(matching_connection) if matching_connection else None
+            matching_connection = sap_find_matching_connection(
+                app, _build_connection_context(profile)
+            )
+            login_session = (
+                _find_login_session(matching_connection) if matching_connection else None
+            )
 
             if not login_session:
                 try:
-                    _notify(status_callback, f"Opening SAP for {profile.connection_name}...", "info")
+                    _notify(
+                        status_callback, f"Opening SAP for {profile.connection_name}...", "info"
+                    )
                     matching_connection = app.OpenConnection(profile.connection_name, True)
                     login_session = _wait_for_login_session(matching_connection, timeout=30)
                 except Exception as exc:
@@ -233,7 +245,10 @@ class SapGuiGateway:
                 if session_resolution.session:
                     return ConnectResult(
                         success=True,
-                        message=f"Connected to {profile.connection_name} as {session_resolution.user or profile.username}",
+                        message=(
+                            f"Connected to {profile.connection_name} as "
+                            f"{session_resolution.user or profile.username}"
+                        ),
                         tone="success",
                         context=self._build_execution_context(
                             profile,
@@ -381,7 +396,7 @@ class SapGuiGateway:
         finally:
             pythoncom.CoUninitialize()
 
-    def _resolve_ready_session(self, win32com_client, profile: Profile) -> SessionResolution:
+    def _resolve_ready_session(self, win32com_client: Any, profile: Profile) -> SessionResolution:
         app = get_running_application(win32com_client)
         connection_context = _build_connection_context(profile)
         if not app:
@@ -398,7 +413,7 @@ class SapGuiGateway:
             get_session_connection_context(session, connection_context),
         )
 
-    def _fill_login_fields(self, session, profile: Profile, password: str) -> None:
+    def _fill_login_fields(self, session: Any, profile: Profile, password: str) -> None:
         if not wait_for_session_element(session, "wnd[0]/usr/txtRSYST-BNAME", timeout=30):
             raise RuntimeError("SAP login screen did not appear in time.")
         if profile.client:

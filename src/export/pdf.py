@@ -1,33 +1,35 @@
-"""
-PDF report generation.
-"""
+"""PDF report generation."""
 
-from reportlab.lib.pagesizes import A4, landscape
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
 from reportlab.lib import colors
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, StyleSheet1, getSampleStyleSheet
+from reportlab.lib.units import inch
 from reportlab.platypus import (
-    SimpleDocTemplate,
-    Table,
-    TableStyle,
-    Paragraph,
-    Spacer,
+    Flowable,
     Image,
     PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
 )
-from reportlab.lib.units import inch
-from pathlib import Path
-from datetime import datetime
-from typing import Optional, Union, List
-import pandas as pd
-import logging
 
+from src.domain.models import BatchRunResult
 from src.utils.audit import audit_event
 from src.utils.constants import EXPORTS_PDF_DIR
 
 logger = logging.getLogger(__name__)
 
 
-def _normalize_dataframe(data: Union[pd.DataFrame, list, dict]) -> pd.DataFrame:
+def _normalize_dataframe(data: pd.DataFrame | list | dict) -> pd.DataFrame:
     """Convert report input to a clean string DataFrame."""
     if isinstance(data, list):
         df = pd.DataFrame(data)
@@ -48,25 +50,25 @@ def _normalize_dataframe(data: Union[pd.DataFrame, list, dict]) -> pd.DataFrame:
 
 def _chunk_dataframe_columns(
     df: pd.DataFrame, available_width: float, sample_rows: int = 25
-) -> List[tuple[list[str], list[float]]]:
+) -> list[tuple[list[str], list[float]]]:
     """Split wide DataFrame columns into page-friendly chunks."""
     if df.empty:
         return []
 
-    estimated_widths = []
+    estimated_widths: list[float] = []
     for column in df.columns:
         samples = [str(column)] + df[column].head(sample_rows).astype(str).tolist()
         max_len = max((len(value) for value in samples), default=0)
         width = min(max(54 + (max_len * 4.2), 60), 180)
         estimated_widths.append(width)
 
-    chunks = []
+    chunks: list[tuple[list[str], list[float]]] = []
     index = 0
     columns = [str(column) for column in df.columns]
 
     while index < len(columns):
-        chunk_columns = []
-        chunk_widths = []
+        chunk_columns: list[str] = []
+        chunk_widths: list[float] = []
         current_width = 0.0
 
         while index < len(columns):
@@ -95,7 +97,7 @@ def _chunk_dataframe_columns(
     return chunks
 
 
-def _build_data_table(table_data: list, col_widths: List[float]) -> Table:
+def _build_data_table(table_data: list[list[str]], col_widths: list[float]) -> Table:
     """Create a styled report table with repeatable headers."""
     table = Table(table_data, colWidths=col_widths, repeatRows=1)
     table.setStyle(
@@ -120,13 +122,13 @@ def _build_data_table(table_data: list, col_widths: List[float]) -> Table:
 
 
 def _append_dataframe_sections(
-    elements: list,
+    elements: list[Flowable],
     df: pd.DataFrame,
-    styles,
+    styles: StyleSheet1,
     available_width: float,
     section_label: str = "Data",
-    row_limit: Optional[int] = None,
-):
+    row_limit: int | None = None,
+) -> None:
     """Render a DataFrame into one or more page-friendly table sections."""
     if df.empty:
         return
@@ -170,11 +172,11 @@ def _append_dataframe_sections(
 
 def create_report(
     title: str,
-    data: Union[pd.DataFrame, list, dict],
-    output_path: Optional[Path] = None,
+    data: pd.DataFrame | list | dict,
+    output_path: Path | None = None,
     prefix: str = "report",
     include_timestamp: bool = True,
-    screenshot_path: Optional[Path] = None,
+    screenshot_path: Path | None = None,
 ) -> Path:
     """
     Create a PDF report from data.
@@ -210,7 +212,7 @@ def create_report(
         bottomMargin=30,
     )
 
-    elements = []
+    elements: list[Flowable] = []
     styles = getSampleStyleSheet()
 
     # Title
@@ -261,7 +263,7 @@ def create_report(
     return output_path
 
 
-def create_batch_report(batch_result) -> Path:
+def create_batch_report(batch_result: BatchRunResult) -> Path:
     """
     Create a consolidated PDF report for a batch of transactions.
 
@@ -286,7 +288,7 @@ def create_batch_report(batch_result) -> Path:
         bottomMargin=30,
     )
 
-    elements = []
+    elements: list[Flowable] = []
     styles = getSampleStyleSheet()
     available_width = landscape(A4)[0] - doc.leftMargin - doc.rightMargin
 

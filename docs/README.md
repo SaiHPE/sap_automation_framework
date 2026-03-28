@@ -38,8 +38,9 @@ It is not currently:
 ## Source of Truth
 
 If a document conflicts with the code, the code is authoritative. The documents above were rewritten to match the current codebase, especially:
-- `src/gui/`
+- `src/presentation/flet/`
+- `src/application/`
+- `src/domain/`
+- `src/infrastructure/`
 - `src/core/`
-- `src/services/`
-- `src/transactions/`
 - `src/export/`

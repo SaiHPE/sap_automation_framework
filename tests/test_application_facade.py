@@ -1,128 +1,149 @@
-from dataclasses import replace
-from datetime import datetime
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from src.application.facade import ApplicationFacade
+from src.application.ports import StatusCallback
 from src.application.runtime import RuntimeSession
+from src.application.services import (
+    BatchService,
+    OperationsService,
+    ProfileService,
+    TransactionService,
+    WorkspaceService,
+)
 from src.domain.models import (
     Batch,
     ConnectResult,
     CredentialStatus,
     ExecutionContext,
+    FileCategory,
+    FileRecord,
     HealthStatus,
     HistoryEntry,
     Profile,
     RunRequest,
+    SapConnection,
     Settings,
     TransactionRunResult,
 )
 
 
 class FakeProfileRepo:
-    def __init__(self, profiles):
+    def __init__(self, profiles: list[Profile]) -> None:
         self.profiles = {item.id: item for item in profiles}
 
-    def list_profiles(self):
+    def list_profiles(self) -> list[Profile]:
         return list(self.profiles.values())
 
-    def get_profile(self, profile_id):
+    def get_profile(self, profile_id: str) -> Profile | None:
         return self.profiles.get(profile_id)
 
-    def save_profile(self, profile):
+    def save_profile(self, profile: Profile) -> None:
         self.profiles[profile.id] = profile
 
-    def delete_profile(self, profile_id):
+    def delete_profile(self, profile_id: str) -> bool:
         return self.profiles.pop(profile_id, None) is not None
 
 
 class FakeBatchRepo:
-    def __init__(self, batches):
+    def __init__(self, batches: list[Batch]) -> None:
         self.batches = {item.id: item for item in batches}
 
-    def list_batches(self):
+    def list_batches(self) -> list[Batch]:
         return list(self.batches.values())
 
-    def get_batch(self, batch_id):
+    def get_batch(self, batch_id: str) -> Batch | None:
         return self.batches.get(batch_id)
 
-    def save_batch(self, batch):
+    def save_batch(self, batch: Batch) -> None:
         self.batches[batch.id] = batch
 
-    def delete_batch(self, batch_id):
+    def delete_batch(self, batch_id: str) -> bool:
         return self.batches.pop(batch_id, None) is not None
 
 
 class FakeSettingsRepo:
-    def __init__(self):
+    def __init__(self) -> None:
         self.settings = Settings(storage_root="C:/Temp")
 
-    def load(self):
+    def load(self) -> Settings:
         return self.settings
 
-    def save(self, settings):
+    def save(self, settings: Settings) -> None:
         self.settings = settings
 
 
 class FakeHistoryRepo:
-    def __init__(self):
-        self.entries = []
-        self.cleared = []
+    def __init__(self) -> None:
+        self.entries: list[HistoryEntry] = []
+        self.cleared: list[str] = []
 
-    def list_entries(self):
+    def list_entries(self) -> list[HistoryEntry]:
         return list(self.entries)
 
-    def add_entry(self, entry):
+    def add_entry(self, entry: HistoryEntry) -> HistoryEntry:
         self.entries.insert(0, entry)
         return entry
 
-    def delete_entry(self, entry_id):
+    def delete_entry(self, entry_id: str) -> bool:
         before = len(self.entries)
         self.entries = [item for item in self.entries if item.id != entry_id]
         return len(self.entries) != before
 
-    def clear_artifact_references(self, artifact_path):
+    def clear_artifact_references(self, artifact_path: Path) -> bool:
         self.cleared.append(str(artifact_path))
         return True
 
-    def prune_older_than(self, days):
+    def prune_older_than(self, days: int) -> int:
         return 0
 
 
 class FakeCredentialStore:
-    def __init__(self, passwords=None, available=True):
+    def __init__(self, passwords: dict[str, str] | None = None, available: bool = True) -> None:
         self.passwords = passwords or {}
         self.available = available
 
-    def health(self):
+    def health(self) -> HealthStatus:
         return HealthStatus(self.available, "keyring", "" if self.available else "Unavailable")
 
-    def status(self, profile_id):
+    def status(self, profile_id: str) -> CredentialStatus:
         return CredentialStatus(self.available, bool(self.passwords.get(profile_id)), "status")
 
-    def get_password(self, profile_id):
+    def get_password(self, profile_id: str) -> str:
         return self.passwords.get(profile_id, "")
 
-    def set_password(self, profile_id, password):
+    def set_password(self, profile_id: str, password: str) -> None:
         self.passwords[profile_id] = password
 
-    def delete_password(self, profile_id):
+    def delete_password(self, profile_id: str) -> bool:
         return self.passwords.pop(profile_id, None) is not None
 
 
 class FakeSapGateway:
-    def __init__(self):
-        self.requests = []
-        self.connect_calls = []
+    def __init__(self) -> None:
+        self.requests: list[tuple[str, str, str]] = []
+        self.connect_calls: list[dict[str, str]] = []
         self.next_transaction_result = TransactionRunResult(
             transaction_code="SM50", status="success"
         )
 
-    def list_connections(self):
+    def list_connections(self) -> list[SapConnection]:
         return []
 
-    def connect(self, profile, *, password="", status_callback=None, audit_session_id=""):
+    def connect(
+        self,
+        profile: Profile,
+        *,
+        password: str = "",
+        status_callback: StatusCallback | None = None,
+        audit_session_id: str = "",
+    ) -> ConnectResult:
         self.connect_calls.append(
             {
                 "profile_id": profile.id,
@@ -130,6 +151,8 @@ class FakeSapGateway:
                 "audit_session_id": audit_session_id,
             }
         )
+        if status_callback:
+            status_callback("Connected", "success")
         return ConnectResult(
             success=True,
             message="Connected",
@@ -146,68 +169,166 @@ class FakeSapGateway:
 
     def run_transaction(
         self,
-        profile,
-        request,
+        profile: Profile,
+        request: RunRequest,
         *,
-        audit_session_id="",
-        trigger_mode="manual",
-        status_callback=None,
-    ):
+        audit_session_id: str = "",
+        trigger_mode: str = "manual",
+        status_callback: StatusCallback | None = None,
+    ) -> TransactionRunResult:
         self.requests.append((profile.id, request.transaction_code, trigger_mode))
+        if status_callback:
+            status_callback(f"Running {request.transaction_code}", "info")
         return replace(self.next_transaction_result, transaction_code=request.transaction_code)
 
 
 class FakeFileGateway:
-    def __init__(self):
-        self.deleted = []
+    def __init__(self) -> None:
+        self.deleted: list[str] = []
 
-    def storage_root(self):
+    def storage_root(self) -> Path:
         return Path("C:/Temp")
 
-    def folder_for_category(self, category):
+    def folder_for_category(self, category: FileCategory) -> Path:
         return Path("C:/Temp") / category
 
-    def list_files(self, category, limit=20):
+    def list_files(self, category: FileCategory, limit: int = 20) -> list[FileRecord]:
         return []
 
-    def open_path(self, path):
+    def open_path(self, path: Path) -> None:
         return None
 
-    def delete_file(self, path):
+    def delete_file(self, path: Path) -> bool:
         self.deleted.append(str(path))
         return True
 
-    def delete_files_older_than(self, root, days):
+    def delete_files_older_than(self, root: Path, days: int) -> int:
         return 0
 
 
 class FakeSchedulerGateway:
-    def start(self):
-        return None
+    def __init__(self) -> None:
+        self.started = 0
+        self.jobs: list[tuple[str, int, int, Callable[[], None]]] = []
 
-    def schedule_daily(self, job_id, hour, minute, callback):
-        return None
+    def start(self) -> None:
+        self.started += 1
 
-    def unschedule_prefix(self, prefix):
-        return None
+    def schedule_daily(
+        self,
+        job_id: str,
+        hour: int,
+        minute: int,
+        callback: Callable[[], None],
+    ) -> None:
+        self.jobs.append((job_id, hour, minute, callback))
 
-    def next_run_for_prefix(self, prefix):
+    def unschedule_prefix(self, prefix: str) -> None:
+        self.jobs = [job for job in self.jobs if not job[0].startswith(prefix)]
+
+    def next_run_for_prefix(self, prefix: str) -> str:
+        if any(job[0].startswith(prefix) for job in self.jobs):
+            return "2026-03-28 08:00"
         return "Manual"
 
 
 class FakeAuditSink:
-    def __init__(self):
-        self.events = []
+    def __init__(self) -> None:
+        self.events: list[tuple[str, str, dict[str, Any]]] = []
 
-    def initialize(self, settings):
+    def initialize(self, settings: Settings) -> HealthStatus:
         return HealthStatus(True, "audit", "")
 
-    def record(self, action, result, **payload):
+    def record(self, action: str, result: str, **payload: Any) -> None:
         self.events.append((action, result, payload))
 
 
+@dataclass
+class FacadeHarness:
+    facade: ApplicationFacade
+    runtime: RuntimeSession
+    batches: FakeBatchRepo
+    history: FakeHistoryRepo
+    files: FakeFileGateway
+    audit: FakeAuditSink
+    sap: FakeSapGateway
+    scheduler: FakeSchedulerGateway
+
+
+def build_facade(
+    *,
+    profiles: list[Profile],
+    batches: list[Batch],
+    passwords: dict[str, str] | None = None,
+    runtime: RuntimeSession | None = None,
+) -> FacadeHarness:
+    runtime_session = runtime if runtime is not None else RuntimeSession()
+    profile_repo = FakeProfileRepo(profiles)
+    batch_repo = FakeBatchRepo(batches)
+    settings_repo = FakeSettingsRepo()
+    history_repo = FakeHistoryRepo()
+    credential_store = FakeCredentialStore(passwords=passwords or {})
+    sap_gateway = FakeSapGateway()
+    file_gateway = FakeFileGateway()
+    scheduler_gateway = FakeSchedulerGateway()
+    audit_sink = FakeAuditSink()
+
+    facade = ApplicationFacade(
+        workspace_service=WorkspaceService(
+            profile_repository=profile_repo,
+            batch_repository=batch_repo,
+            settings_repository=settings_repo,
+            history_repository=history_repo,
+            credential_store=credential_store,
+            sap_gateway=sap_gateway,
+            file_gateway=file_gateway,
+            audit_sink=audit_sink,
+            runtime_session=runtime_session,
+        ),
+        profile_service=ProfileService(
+            profile_repository=profile_repo,
+            batch_repository=batch_repo,
+            credential_store=credential_store,
+            sap_gateway=sap_gateway,
+            audit_sink=audit_sink,
+            runtime_session=runtime_session,
+        ),
+        transaction_service=TransactionService(
+            profile_repository=profile_repo,
+            history_repository=history_repo,
+            sap_gateway=sap_gateway,
+            runtime_session=runtime_session,
+        ),
+        batch_service=BatchService(
+            profile_repository=profile_repo,
+            batch_repository=batch_repo,
+            history_repository=history_repo,
+            sap_gateway=sap_gateway,
+            scheduler_gateway=scheduler_gateway,
+            audit_sink=audit_sink,
+            runtime_session=runtime_session,
+        ),
+        operations_service=OperationsService(
+            settings_repository=settings_repo,
+            history_repository=history_repo,
+            file_gateway=file_gateway,
+            audit_sink=audit_sink,
+        ),
+    )
+    return FacadeHarness(
+        facade=facade,
+        runtime=runtime_session,
+        batches=batch_repo,
+        history=history_repo,
+        files=file_gateway,
+        audit=audit_sink,
+        sap=sap_gateway,
+        scheduler=scheduler_gateway,
+    )
+
+
 @pytest.fixture
-def profile():
+def profile() -> Profile:
     return Profile(
         id="profile-1",
         name="PRD Ops",
@@ -223,39 +344,34 @@ def profile():
 
 
 @pytest.fixture
-def facade(profile):
-    return ApplicationFacade(
-        profile_repository=FakeProfileRepo([profile]),
-        batch_repository=FakeBatchRepo(
-            [
-                Batch(
-                    id="batch-1",
-                    name="Morning",
-                    profile_id=profile.id,
-                    transactions=("SM50", "DB02"),
-                    schedule_times=("08:00",),
-                    enabled=True,
-                )
-            ]
-        ),
-        settings_repository=FakeSettingsRepo(),
-        history_repository=FakeHistoryRepo(),
-        credential_store=FakeCredentialStore(passwords={}),
-        sap_gateway=FakeSapGateway(),
-        file_gateway=FakeFileGateway(),
-        scheduler_gateway=FakeSchedulerGateway(),
-        audit_sink=FakeAuditSink(),
-        runtime_session=RuntimeSession(),
+def harness(profile: Profile) -> FacadeHarness:
+    return build_facade(
+        profiles=[profile],
+        batches=[
+            Batch(
+                id="batch-1",
+                name="Morning",
+                profile_id=profile.id,
+                transactions=("SM50", "DB02"),
+                schedule_times=("08:00",),
+                enabled=True,
+            )
+        ],
     )
 
 
-def test_connect_profile_requires_stored_password_when_strategy_needs_it(facade):
+def test_connect_profile_requires_stored_password_when_strategy_needs_it(
+    harness: FacadeHarness,
+) -> None:
     with pytest.raises(ValueError, match="No stored password exists"):
-        facade.connect_profile("profile-1")
+        harness.facade.connect_profile("profile-1")
 
 
-def test_run_batch_now_requires_matching_active_profile(facade, profile):
-    facade._runtime.set_context(
+def test_run_batch_now_requires_matching_active_profile(
+    harness: FacadeHarness,
+    profile: Profile,
+) -> None:
+    harness.runtime.set_context(
         ExecutionContext(
             sap_connected=True,
             current_user=profile.username,
@@ -267,46 +383,100 @@ def test_run_batch_now_requires_matching_active_profile(facade, profile):
     )
 
     with pytest.raises(RuntimeError, match="Connect with profile"):
-        facade.run_batch_now("batch-1")
+        harness.facade.run_batch_now("batch-1")
 
 
-def test_delete_file_clears_history_references_and_audits(facade):
-    assert facade.delete_file(Path("C:/Temp/export.xlsx")) is True
-    assert facade._history.cleared == ["C:\\Temp\\export.xlsx"]
-    assert facade._files.deleted == ["C:\\Temp\\export.xlsx"]
-    assert facade._audit.events[-1][0] == "file_delete"
+def test_delete_file_clears_history_references_and_audits(harness: FacadeHarness) -> None:
+    assert harness.facade.delete_file(Path("C:/Temp/export.xlsx")) is True
+    assert harness.history.cleared == ["C:\\Temp\\export.xlsx"]
+    assert harness.files.deleted == ["C:\\Temp\\export.xlsx"]
+    assert harness.audit.events[-1][0] == "file_delete"
 
 
-def test_connect_profile_uses_prompt_password_when_strategy_requires_it(profile):
+def test_connect_profile_uses_prompt_password_when_strategy_requires_it(profile: Profile) -> None:
     prompt_profile = replace(profile, id="profile-2", login_strategy="prompt_password")
-    sap_gateway = FakeSapGateway()
-    facade = ApplicationFacade(
-        profile_repository=FakeProfileRepo([prompt_profile]),
-        batch_repository=FakeBatchRepo([]),
-        settings_repository=FakeSettingsRepo(),
-        history_repository=FakeHistoryRepo(),
-        credential_store=FakeCredentialStore(passwords={}),
-        sap_gateway=sap_gateway,
-        file_gateway=FakeFileGateway(),
-        scheduler_gateway=FakeSchedulerGateway(),
-        audit_sink=FakeAuditSink(),
-        runtime_session=RuntimeSession(),
-    )
+    harness = build_facade(profiles=[prompt_profile], batches=[])
 
-    context = facade.connect_profile(prompt_profile.id, prompt_password="secret")
+    context = harness.facade.connect_profile(prompt_profile.id, prompt_password="secret")
 
     assert context.sap_connected is True
-    assert sap_gateway.connect_calls[-1]["password"] == "secret"
+    assert harness.sap.connect_calls[-1]["password"] == "secret"
 
 
-def test_run_scheduled_batch_returns_failure_when_no_matching_session_exists(facade):
-    facade._sap.next_transaction_result = TransactionRunResult(
+def test_run_scheduled_batch_returns_failure_when_no_matching_session_exists(
+    harness: FacadeHarness,
+) -> None:
+    harness.sap.next_transaction_result = TransactionRunResult(
         transaction_code="SM50",
         status="error",
         error="No ready SAP session found for profile 'PRD Ops'.",
     )
 
-    result = facade.run_scheduled_batch("batch-1")
+    result = harness.facade.run_scheduled_batch("batch-1")
 
     assert result.status == "failed"
     assert result.transaction_results[0].status == "error"
+
+
+def test_delete_profile_removes_dependent_batches_and_connected_runtime(profile: Profile) -> None:
+    runtime = RuntimeSession()
+    harness = build_facade(
+        profiles=[profile],
+        batches=[
+            Batch(
+                id="batch-1",
+                name="Morning",
+                profile_id=profile.id,
+                transactions=("SM50",),
+                schedule_times=("08:00",),
+                enabled=True,
+            )
+        ],
+        runtime=runtime,
+    )
+    runtime.set_context(
+        ExecutionContext(
+            sap_connected=True,
+            current_user=profile.username,
+            active_profile_id=profile.id,
+            active_profile_name=profile.name,
+            active_connection=None,
+            audit_session_id="audit-1",
+        )
+    )
+
+    deleted = harness.facade.delete_profile(profile.id)
+
+    assert deleted is True
+    assert harness.batches.list_batches() == []
+    assert runtime.execution_context.sap_connected is False
+
+
+def test_start_scheduler_schedules_batches_and_cleanup(harness: FacadeHarness) -> None:
+    harness.facade.start_scheduler()
+
+    assert harness.scheduler.started == 1
+    job_ids = [job[0] for job in harness.scheduler.jobs]
+    assert "batch_batch-1_0" in job_ids
+    assert "retention_cleanup" in job_ids
+
+
+def test_run_transaction_records_history_entry(
+    harness: FacadeHarness,
+    profile: Profile,
+) -> None:
+    harness.runtime.set_context(
+        ExecutionContext(
+            sap_connected=True,
+            current_user=profile.username,
+            active_profile_id=profile.id,
+            active_profile_name=profile.name,
+            active_connection=None,
+            audit_session_id="audit-1",
+        )
+    )
+
+    result = harness.facade.run_transaction(RunRequest(transaction_code="SM50"))
+
+    assert result.transaction_code == "SM50"
+    assert harness.history.entries[0].transaction == "SM50"

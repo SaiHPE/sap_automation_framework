@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import flet as ft
 
@@ -11,6 +12,7 @@ from src.application.facade import ApplicationFacade
 from src.domain.models import (
     BatchDraft,
     CredentialStatus,
+    FileCategory,
     FileRecord,
     HealthStatus,
     OperationState,
@@ -73,21 +75,21 @@ class FletRuntime:
             self.settings.export_retention_text = str(snapshot.settings.export_retention_days)
             self.settings.history_retention_text = str(snapshot.settings.history_retention_days)
             self.settings.debug_log_retention_text = str(snapshot.settings.debug_log_retention_days)
-            self.settings.windows_event_logging_enabled = snapshot.settings.windows_event_logging_enabled
+            self.settings.windows_event_logging_enabled = (
+                snapshot.settings.windows_event_logging_enabled
+            )
         self.settings.keyring_status = snapshot.keyring_status
         self.settings.audit_status = snapshot.audit_status
-        if (
-            self.connection.selected_profile_id
-            and any(item.id == self.connection.selected_profile_id for item in self.connection.profiles)
+        if self.connection.selected_profile_id and any(
+            item.id == self.connection.selected_profile_id for item in self.connection.profiles
         ):
             self.select_profile(self.connection.selected_profile_id)
         elif self.connection.profiles:
             self.select_profile(self.connection.profiles[0].id)
         else:
             self.new_profile()
-        if (
-            self.batches.selected_batch_id
-            and any(item.id == self.batches.selected_batch_id for item in self.batches.batches)
+        if self.batches.selected_batch_id and any(
+            item.id == self.batches.selected_batch_id for item in self.batches.batches
         ):
             self.select_batch(self.batches.selected_batch_id)
         else:
@@ -110,9 +112,15 @@ class FletRuntime:
         self.connection.credential_status = CredentialStatus(
             available=self.connection.keyring_status.available,
             has_password=False,
-            message="Save the profile first, then add a stored password if you want to use that strategy."
+            message=(
+                "Save the profile first, then add a stored password "
+                "if you want to use that strategy."
+            )
             if self.connection.keyring_status.available
-            else f"Stored passwords unavailable: {self.connection.keyring_status.reason or 'Keyring unavailable'}",
+            else (
+                "Stored passwords unavailable: "
+                f"{self.connection.keyring_status.reason or 'Keyring unavailable'}"
+            ),
         )
         self.connection.operation = OperationState.idle("Creating a new profile.")
 
@@ -129,7 +137,7 @@ class FletRuntime:
         self.connection.credential_status = self.app.credential_status(profile.id)
         self.connection.operation = OperationState.idle(f"Loaded profile '{profile.name}'.")
 
-    def update_profile_field(self, field_name: str, value) -> None:
+    def update_profile_field(self, field_name: str, value: Any) -> None:
         self.connection.draft = replace(self.connection.draft, **{field_name: value})
         self.connection.dirty = True
         if field_name == "login_strategy":
@@ -180,7 +188,9 @@ class FletRuntime:
 
     def delete_stored_password(self) -> None:
         deleted = self.app.delete_profile_password(self.connection.selected_profile_id)
-        self.connection.credential_status = self.app.credential_status(self.connection.selected_profile_id)
+        self.connection.credential_status = self.app.credential_status(
+            self.connection.selected_profile_id
+        )
         self.connection.operation = (
             OperationState.success("Stored password deleted.")
             if deleted
@@ -189,9 +199,7 @@ class FletRuntime:
         self.set_shell_status(self.connection.operation.message, "success" if deleted else "error")
 
     def connect_profile(self) -> None:
-        self.connection.operation = OperationState.running(
-            "Connecting to SAP...", is_blocking=True
-        )
+        self.connection.operation = OperationState.running("Connecting to SAP...", is_blocking=True)
         self.set_shell_status("Connecting to SAP...", "info")
         self.page.run_thread(self._connect_worker)
 
@@ -272,7 +280,9 @@ class FletRuntime:
         self.batches.selected_batch_id = ""
         self.batches.draft = BatchDraft.empty()
         if self.connection.profiles:
-            self.batches.draft = replace(self.batches.draft, profile_id=self.connection.profiles[0].id)
+            self.batches.draft = replace(
+                self.batches.draft, profile_id=self.connection.profiles[0].id
+            )
         self.batches.dirty = False
         self.batches.schedule_input = ""
         self.batches.operation = OperationState.idle("Creating a new batch.")
@@ -288,7 +298,7 @@ class FletRuntime:
         self.batches.schedule_input = ""
         self.batches.operation = OperationState.idle(f"Loaded batch '{batch.name}'.")
 
-    def update_batch_field(self, field_name: str, value) -> None:
+    def update_batch_field(self, field_name: str, value: Any) -> None:
         self.batches.draft = replace(self.batches.draft, **{field_name: value})
         self.batches.dirty = True
 
@@ -308,7 +318,9 @@ class FletRuntime:
             return
         schedule_times = set(self.batches.draft.schedule_times)
         schedule_times.add(value)
-        self.batches.draft = replace(self.batches.draft, schedule_times=tuple(sorted(schedule_times)))
+        self.batches.draft = replace(
+            self.batches.draft, schedule_times=tuple(sorted(schedule_times))
+        )
         self.batches.schedule_input = ""
         self.batches.dirty = True
         self.batches.operation = OperationState.success(f"Added schedule time {value}.")
@@ -390,7 +402,7 @@ class FletRuntime:
         else:
             self.files.operation = OperationState.idle("No managed files in this category yet.")
 
-    def change_file_category(self, category: str) -> None:
+    def change_file_category(self, category: FileCategory) -> None:
         self.files.selected_category = category
         self.refresh_files()
 
@@ -476,7 +488,10 @@ class FletRuntime:
             self.history.entries = self.app.list_history()
             self.refresh_files()
             self.settings.operation = OperationState.success(
-                f"Cleanup complete: exports={summary['exports_removed']}, history={summary['history_removed']}, logs={summary['logs_removed']}."
+                "Cleanup complete: "
+                f"exports={summary['exports_removed']}, "
+                f"history={summary['history_removed']}, "
+                f"logs={summary['logs_removed']}."
             )
             self.set_shell_status(self.settings.operation.message, "success")
         except Exception as exc:

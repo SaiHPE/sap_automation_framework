@@ -1,6 +1,6 @@
-"""
-Logging configuration for SAP Automation.
-"""
+"""Logging configuration for SAP Automation."""
+
+from __future__ import annotations
 
 import logging
 from logging.handlers import TimedRotatingFileHandler
@@ -11,12 +11,10 @@ from src.utils.constants import LOGS_DIR
 
 def setup_logging(
     name: str = "sap_automation",
-    settings: Settings = None,
+    settings: Settings | None = None,
     console: bool = True,
 ) -> logging.Logger:
-    """
-    Setup logging with rotating file output.
-    """
+    """Set up logging with rotating file output."""
     settings = settings or Settings()
 
     root_logger = logging.getLogger()

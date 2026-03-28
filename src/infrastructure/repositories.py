@@ -209,19 +209,19 @@ class JsonHistoryRepository:
         for entry in self.list_entries():
             next_entry = entry
             if entry.excel == normalized:
-                next_entry = asdict(entry)
-                next_entry["excel"] = ""
-                next_entry = _history_from_dict(next_entry) or entry
+                next_entry_data = asdict(entry)
+                next_entry_data["excel"] = ""
+                next_entry = _history_from_dict(next_entry_data) or entry
                 changed = True
             if entry.screenshot == normalized:
-                item = asdict(next_entry)
-                item["screenshot"] = ""
-                next_entry = _history_from_dict(item) or next_entry
+                next_entry_data = asdict(next_entry)
+                next_entry_data["screenshot"] = ""
+                next_entry = _history_from_dict(next_entry_data) or next_entry
                 changed = True
             if entry.pdf == normalized:
-                item = asdict(next_entry)
-                item["pdf"] = ""
-                next_entry = _history_from_dict(item) or next_entry
+                next_entry_data = asdict(next_entry)
+                next_entry_data["pdf"] = ""
+                next_entry = _history_from_dict(next_entry_data) or next_entry
                 changed = True
             updated.append(next_entry)
         return save_json(HISTORY_FILE, [asdict(item) for item in updated]) if changed else False

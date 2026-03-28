@@ -23,8 +23,8 @@ from src.presentation.flet.layout import (
     navigation_rail_settings,
     viewport_width,
 )
-from src.presentation.flet.theme import build_app_theme
 from src.presentation.flet.runtime import FletRuntime
+from src.presentation.flet.theme import build_app_theme
 from src.presentation.flet.widgets import (
     blocking_overlay,
     busy_button_content,
@@ -147,7 +147,9 @@ def FileRow(item, on_open, on_delete):
     metadata = ft.Row(
         [
             meta_chip(item.kind, color=color, icon=icon),
-            meta_chip(format_size(item.size_bytes), color=hpe.TEXT_SECONDARY, icon=ft.Icons.STORAGE),
+            meta_chip(
+                format_size(item.size_bytes), color=hpe.TEXT_SECONDARY, icon=ft.Icons.STORAGE
+            ),
             meta_chip(
                 format_timestamp(item.modified_at),
                 color=hpe.TEXT_SECONDARY,
@@ -238,7 +240,7 @@ def HistoryRow(entry, on_delete):
         if entry.excel or entry.screenshot or entry.pdf
         else "No managed outputs"
     )
-    outputs = []
+    outputs: list[ft.Control] = []
     if entry.excel:
         outputs.append(meta_chip("Excel", color=hpe.HPE_GREEN, icon=ft.Icons.TABLE_CHART))
     if entry.screenshot:
@@ -270,8 +272,12 @@ def HistoryRow(entry, on_delete):
                                                 weight=ft.FontWeight.W_700,
                                             ),
                                             ft.Container(
-                                                content=ft.Text(entry.status, size=10, color=status_color),
-                                                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                                                content=ft.Text(
+                                                    entry.status, size=10, color=status_color
+                                                ),
+                                                padding=ft.Padding.symmetric(
+                                                    horizontal=8, vertical=4
+                                                ),
                                                 border_radius=999,
                                                 bgcolor=ft.Colors.with_opacity(0.10, status_color),
                                             ),
@@ -378,15 +384,22 @@ def _handle_system_change(runtime: FletRuntime, store, connection_id: str) -> No
 
 @ft.component
 def ConnectionPanel(runtime: FletRuntime, store):
-    select_profile = ft.use_callback(lambda profile_id: runtime.select_profile(profile_id), [runtime])
+    select_profile = ft.use_callback(
+        lambda profile_id: runtime.select_profile(profile_id), [runtime]
+    )
     button_label, connect_disabled = _connection_button_label(store)
     selected_connection = next(
         (item for item in store.sap_connections if item["id"] == store.draft.connection_id),
         None,
     )
     guidance = {
-        "existing_session": "This profile only attaches to an already logged-in SAP session that matches the system and username.",
-        "prompt_password": "Enter a password for this connection attempt. It is never saved to disk.",
+        "existing_session": (
+            "This profile only attaches to an already logged-in SAP session "
+            "that matches the system and username."
+        ),
+        "prompt_password": (
+            "Enter a password for this connection attempt. It is never saved to disk."
+        ),
         "stored_password": "This profile uses a password stored in Windows Credential Manager.",
     }.get(store.draft.login_strategy, "")
 
@@ -460,7 +473,10 @@ def ConnectionPanel(runtime: FletRuntime, store):
         [
             section_header(
                 "Profile Editor",
-                "Save the profile first, then connect using the exact execution strategy it defines.",
+                (
+                    "Save the profile first, then connect using "
+                    "the exact execution strategy it defines."
+                ),
                 actions=[
                     ft.Container(
                         content=ft.Row(
@@ -495,7 +511,9 @@ def ConnectionPanel(runtime: FletRuntime, store):
                             1,
                             ft.Colors.with_opacity(
                                 0.18,
-                                hpe.HPE_GREEN if store.execution_context.sap_connected else hpe.ERROR,
+                                hpe.HPE_GREEN
+                                if store.execution_context.sap_connected
+                                else hpe.ERROR,
                             ),
                         ),
                     )
@@ -503,7 +521,9 @@ def ConnectionPanel(runtime: FletRuntime, store):
             ),
             ft.Text(
                 (
-                    f"System: {selected_connection['name']} | SID: {selected_connection.get('sid', '')} | Host: {selected_connection.get('server', 'Unknown')}"
+                    f"System: {selected_connection['name']} | "
+                    f"SID: {selected_connection.get('sid', '')} | "
+                    f"Host: {selected_connection.get('server', 'Unknown')}"
                     if selected_connection
                     else "Select an SAP system for this profile."
                 ),
@@ -516,7 +536,9 @@ def ConnectionPanel(runtime: FletRuntime, store):
                         content=ft.TextField(
                             label="Profile Name",
                             value=store.draft.name,
-                            on_change=lambda e: runtime.update_profile_field("name", e.control.value),
+                            on_change=lambda e: runtime.update_profile_field(
+                                "name", e.control.value
+                            ),
                         ),
                         col={"sm": 12, "md": 6},
                     ),
@@ -531,7 +553,9 @@ def ConnectionPanel(runtime: FletRuntime, store):
                                 )
                                 for item in store.sap_connections
                             ],
-                            on_select=lambda e: _handle_system_change(runtime, store, e.control.value),
+                            on_select=lambda e: _handle_system_change(
+                                runtime, store, e.control.value
+                            ),
                         ),
                         col={"sm": 12, "md": 6},
                     ),
@@ -539,7 +563,9 @@ def ConnectionPanel(runtime: FletRuntime, store):
                         content=ft.TextField(
                             label="Client",
                             value=store.draft.client,
-                            on_change=lambda e: runtime.update_profile_field("client", e.control.value),
+                            on_change=lambda e: runtime.update_profile_field(
+                                "client", e.control.value
+                            ),
                         ),
                         col={"sm": 6, "md": 3},
                     ),
@@ -547,7 +573,9 @@ def ConnectionPanel(runtime: FletRuntime, store):
                         content=ft.TextField(
                             label="Language",
                             value=store.draft.language,
-                            on_change=lambda e: runtime.update_profile_field("language", e.control.value),
+                            on_change=lambda e: runtime.update_profile_field(
+                                "language", e.control.value
+                            ),
                         ),
                         col={"sm": 6, "md": 3},
                     ),
@@ -555,7 +583,9 @@ def ConnectionPanel(runtime: FletRuntime, store):
                         content=ft.TextField(
                             label="Username",
                             value=store.draft.username,
-                            on_change=lambda e: runtime.update_profile_field("username", e.control.value),
+                            on_change=lambda e: runtime.update_profile_field(
+                                "username", e.control.value
+                            ),
                         ),
                         col={"sm": 12, "md": 6},
                     ),
@@ -564,9 +594,15 @@ def ConnectionPanel(runtime: FletRuntime, store):
                             label="Login Strategy",
                             value=store.draft.login_strategy,
                             options=[
-                                ft.DropdownOption(key="existing_session", text="Existing SAP Session"),
-                                ft.DropdownOption(key="prompt_password", text="Prompt for Password"),
-                                ft.DropdownOption(key="stored_password", text="Use Stored Password"),
+                                ft.DropdownOption(
+                                    key="existing_session", text="Existing SAP Session"
+                                ),
+                                ft.DropdownOption(
+                                    key="prompt_password", text="Prompt for Password"
+                                ),
+                                ft.DropdownOption(
+                                    key="stored_password", text="Use Stored Password"
+                                ),
                             ],
                             on_select=lambda e: runtime.update_profile_field(
                                 "login_strategy", e.control.value
@@ -608,7 +644,10 @@ def ConnectionPanel(runtime: FletRuntime, store):
                                             store, "stored_password_input", e.control.value
                                         ),
                                     ),
-                                    col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.MD: 6},
+                                    col={
+                                        ft.ResponsiveRowBreakpoint.XS: 12,
+                                        ft.ResponsiveRowBreakpoint.MD: 6,
+                                    },
                                 ),
                                 ft.Container(
                                     content=ft.OutlinedButton(
@@ -617,7 +656,10 @@ def ConnectionPanel(runtime: FletRuntime, store):
                                         on_click=lambda _: runtime.set_stored_password(),
                                         width=170,
                                     ),
-                                    col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.MD: 3},
+                                    col={
+                                        ft.ResponsiveRowBreakpoint.XS: 12,
+                                        ft.ResponsiveRowBreakpoint.MD: 3,
+                                    },
                                 ),
                                 ft.Container(
                                     content=ft.TextButton(
@@ -626,12 +668,18 @@ def ConnectionPanel(runtime: FletRuntime, store):
                                         on_click=lambda _: runtime.delete_stored_password(),
                                         visible=store.credential_status.has_password,
                                     ),
-                                    col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.MD: 3},
+                                    col={
+                                        ft.ResponsiveRowBreakpoint.XS: 12,
+                                        ft.ResponsiveRowBreakpoint.MD: 3,
+                                    },
                                 ),
                             ],
                             columns=12,
                             breakpoints=DASHBOARD_BREAKPOINTS,
-                            spacing={ft.ResponsiveRowBreakpoint.XS: 10, ft.ResponsiveRowBreakpoint.MD: 12},
+                            spacing={
+                                ft.ResponsiveRowBreakpoint.XS: 10,
+                                ft.ResponsiveRowBreakpoint.MD: 12,
+                            },
                             run_spacing=10,
                         ),
                     ],
@@ -711,7 +759,7 @@ def TransactionPanel(runtime: FletRuntime, store, connection_store):
     execution = connection_store.execution_context
     busy = store.operation.status in {"validating", "running"}
     last = store.last_result
-    outputs = []
+    outputs: list[ft.Control] = []
     for label, key, icon in (
         ("Excel export", "excel_path", ft.Icons.TABLE_CHART),
         ("Screenshot", "screenshot_path", ft.Icons.PHOTO_LIBRARY_OUTLINED),
@@ -752,10 +800,17 @@ def TransactionPanel(runtime: FletRuntime, store, connection_store):
         [
             section_header(
                 "Run Transaction",
-                "Execute the supported monitoring transactions through the currently connected profile.",
+                (
+                    "Execute the supported monitoring transactions "
+                    "through the currently connected profile."
+                ),
             ),
             ft.Text(
-                f"Connected with {execution.active_profile_name} | {execution.active_connection.name if execution.active_connection else 'SAP'} | {execution.current_user}"
+                (
+                    f"Connected with {execution.active_profile_name} | "
+                    f"{execution.active_connection.name if execution.active_connection else 'SAP'}"
+                    f" | {execution.current_user}"
+                )
                 if execution.sap_connected
                 else "Connect with a saved profile to enable transaction execution.",
                 size=12,
@@ -830,7 +885,10 @@ def TransactionPanel(runtime: FletRuntime, store, connection_store):
                     empty_state(
                         ft.Icons.INSERT_CHART_OUTLINED,
                         "No transaction run yet",
-                        "Run SM50, SM51, ST06, or DB02 through the active profile to generate managed outputs.",
+                        (
+                            "Run SM50, SM51, ST06, or DB02 through the active "
+                            "profile to generate managed outputs."
+                        ),
                     )
                 ],
                 spacing=8,
@@ -858,7 +916,10 @@ def FilesPanel(runtime: FletRuntime, store):
             for item in store.items
         ],
         [
-            tuple((str(item.path), item.size_bytes, item.modified_at.isoformat()) for item in store.items),
+            tuple(
+                (str(item.path), item.size_bytes, item.modified_at.isoformat())
+                for item in store.items
+            ),
             open_file,
             delete_file,
         ],
@@ -867,17 +928,27 @@ def FilesPanel(runtime: FletRuntime, store):
         [
             section_header(
                 "Exported Files",
-                "Browse and manage the generated Excel, screenshot, and PDF outputs stored on this workstation.",
+                (
+                    "Browse and manage the generated Excel, screenshot, "
+                    "and PDF outputs stored on this workstation."
+                ),
                 actions=[
-                    ft.IconButton(icon=ft.Icons.REFRESH, on_click=lambda _: runtime.refresh_files()),
-                    ft.IconButton(icon=ft.Icons.FOLDER_OPEN, on_click=lambda _: runtime.open_current_folder()),
+                    ft.IconButton(
+                        icon=ft.Icons.REFRESH, on_click=lambda _: runtime.refresh_files()
+                    ),
+                    ft.IconButton(
+                        icon=ft.Icons.FOLDER_OPEN, on_click=lambda _: runtime.open_current_folder()
+                    ),
                 ],
             ),
             ft.Row(
                 [
-                    ft.TextButton("Excel", on_click=lambda _: runtime.change_file_category("excel")),
                     ft.TextButton(
-                        "Screenshots", on_click=lambda _: runtime.change_file_category("screenshots")
+                        "Excel", on_click=lambda _: runtime.change_file_category("excel")
+                    ),
+                    ft.TextButton(
+                        "Screenshots",
+                        on_click=lambda _: runtime.change_file_category("screenshots"),
                     ),
                     ft.TextButton("PDF", on_click=lambda _: runtime.change_file_category("pdf")),
                 ],
@@ -897,7 +968,10 @@ def FilesPanel(runtime: FletRuntime, store):
                     empty_state(
                         ft.Icons.FOLDER_COPY_OUTLINED,
                         "No files found",
-                        "Generated outputs for this category will appear here after a run completes.",
+                        (
+                            "Generated outputs for this category will "
+                            "appear here after a run completes."
+                        ),
                     )
                 ],
                 spacing=8,
@@ -912,14 +986,19 @@ def FilesPanel(runtime: FletRuntime, store):
 
 @ft.component
 def HistoryPanel(runtime: FletRuntime, store):
-    delete_history_entry = ft.use_callback(lambda entry_id: runtime.delete_history_entry(entry_id), [runtime])
+    delete_history_entry = ft.use_callback(
+        lambda entry_id: runtime.delete_history_entry(entry_id), [runtime]
+    )
     rows = ft.use_memo(
         lambda: [
             MemoHistoryRow(entry=item, on_delete=delete_history_entry, key=item.id)
             for item in store.entries[:20]
         ],
         [
-            tuple((item.id, item.status, item.timestamp, item.transaction) for item in store.entries[:20]),
+            tuple(
+                (item.id, item.status, item.timestamp, item.transaction)
+                for item in store.entries[:20]
+            ),
             delete_history_entry,
         ],
     )
@@ -929,7 +1008,9 @@ def HistoryPanel(runtime: FletRuntime, store):
                 "Execution History",
                 "Recent transaction runs and their generated outputs.",
                 actions=[
-                    ft.IconButton(icon=ft.Icons.REFRESH, on_click=lambda _: runtime.refresh_history())
+                    ft.IconButton(
+                        icon=ft.Icons.REFRESH, on_click=lambda _: runtime.refresh_history()
+                    )
                 ],
             ),
             status_surface(store.operation),
@@ -939,7 +1020,10 @@ def HistoryPanel(runtime: FletRuntime, store):
                     empty_state(
                         ft.Icons.HISTORY_OUTLINED,
                         "No history yet",
-                        "Completed transaction runs will appear here with status and output details.",
+                        (
+                            "Completed transaction runs will appear here "
+                            "with status and output details."
+                        ),
                     )
                 ],
                 spacing=8,
@@ -953,7 +1037,9 @@ def HistoryPanel(runtime: FletRuntime, store):
 
 
 @ft.component
-def DashboardView(runtime: FletRuntime, connection_store, transaction_store, files_store, history_store):
+def DashboardView(
+    runtime: FletRuntime, connection_store, transaction_store, files_store, history_store
+):
     execution = connection_store.execution_context
     history_entries = history_store.entries
     profile_count = len(connection_store.profiles)
@@ -983,7 +1069,10 @@ def DashboardView(runtime: FletRuntime, connection_store, transaction_store, fil
                             ),
                             ft.Text("Operational Workspace", size=24, weight=ft.FontWeight.W_700),
                             ft.Text(
-                                "Profiles, transaction runs, exported files, and execution history in one desktop workspace.",
+                                (
+                                    "Profiles, transaction runs, exported files, "
+                                    "and execution history in one desktop workspace."
+                                ),
                                 size=12,
                                 color=hpe.TEXT_SECONDARY,
                             ),
@@ -1004,10 +1093,15 @@ def DashboardView(runtime: FletRuntime, connection_store, transaction_store, fil
                                 "SAP automation session is attached and ready."
                                 if execution.sap_connected
                                 else "Open SAP Logon and connect a scriptable session.",
-                                icon=ft.Icons.LINK if execution.sap_connected else ft.Icons.LINK_OFF,
+                                icon=ft.Icons.LINK
+                                if execution.sap_connected
+                                else ft.Icons.LINK_OFF,
                                 accent=hpe.HPE_GREEN if execution.sap_connected else hpe.ERROR,
                             ),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 3},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 3,
+                            },
                         ),
                         ft.Container(
                             content=stat_tile(
@@ -1019,7 +1113,10 @@ def DashboardView(runtime: FletRuntime, connection_store, transaction_store, fil
                                 icon=ft.Icons.DNS,
                                 accent=hpe.CYAN,
                             ),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 3},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 3,
+                            },
                         ),
                         ft.Container(
                             content=stat_tile(
@@ -1029,7 +1126,10 @@ def DashboardView(runtime: FletRuntime, connection_store, transaction_store, fil
                                 icon=ft.Icons.BOOKMARK_BORDER,
                                 accent=hpe.HPE_GREEN,
                             ),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 3},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 3,
+                            },
                         ),
                         ft.Container(
                             content=stat_tile(
@@ -1039,7 +1139,10 @@ def DashboardView(runtime: FletRuntime, connection_store, transaction_store, fil
                                 icon=ft.Icons.HISTORY_OUTLINED,
                                 accent=hpe.WARNING,
                             ),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 3},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 3,
+                            },
                         ),
                     ],
                     columns=12,
@@ -1051,19 +1154,31 @@ def DashboardView(runtime: FletRuntime, connection_store, transaction_store, fil
                     controls=[
                         ft.Container(
                             content=ConnectionPanel(runtime, connection_store),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 7},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 7,
+                            },
                         ),
                         ft.Container(
                             content=TransactionPanel(runtime, transaction_store, connection_store),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 5},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 5,
+                            },
                         ),
                         ft.Container(
                             content=FilesPanel(runtime, files_store),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 7},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 7,
+                            },
                         ),
                         ft.Container(
                             content=HistoryPanel(runtime, history_store),
-                            col={ft.ResponsiveRowBreakpoint.XS: 12, ft.ResponsiveRowBreakpoint.LG: 5},
+                            col={
+                                ft.ResponsiveRowBreakpoint.XS: 12,
+                                ft.ResponsiveRowBreakpoint.LG: 5,
+                            },
                         ),
                     ],
                     columns=12,
@@ -1122,7 +1237,11 @@ def BatchesView(runtime: FletRuntime, store, connection_store):
         f"Connected with required profile: {profile_map.get(store.draft.profile_id, 'Profile')}"
         if run_allowed
         else (
-            f"Connect with profile '{profile_map.get(store.draft.profile_id, 'Profile')}' to run this batch."
+            (
+                f"Connect with profile "
+                f"'{profile_map.get(store.draft.profile_id, 'Profile')}' "
+                "to run this batch."
+            )
             if store.draft.profile_id
             else "Select a profile for this batch."
         )
@@ -1155,7 +1274,10 @@ def BatchesView(runtime: FletRuntime, store, connection_store):
                         empty_state(
                             ft.Icons.SCHEDULE_SEND_OUTLINED,
                             "No batches created",
-                            "Create a batch to group SM50, SM51, ST06, and DB02 runs under a saved profile.",
+                            (
+                                "Create a batch to group SM50, SM51, ST06, "
+                                "and DB02 runs under a saved profile."
+                            ),
                         )
                     ],
                     spacing=10,
@@ -1252,9 +1374,8 @@ def BatchesView(runtime: FletRuntime, store, connection_store):
                                 ft.IconButton(
                                     icon=ft.Icons.CLOSE,
                                     icon_size=14,
-                                    on_click=lambda _, current=time_value: runtime.remove_schedule_time(
-                                        current
-                                    ),
+                                    on_click=lambda _,
+                                    current=time_value: runtime.remove_schedule_time(current),
                                 ),
                             ],
                             spacing=6,
@@ -1321,7 +1442,10 @@ def BatchesView(runtime: FletRuntime, store, connection_store):
                         [
                             ft.Text("Batch Management", size=24, weight=ft.FontWeight.W_700),
                             ft.Text(
-                                "Create, schedule, and execute monitoring batches through saved profiles.",
+                                (
+                                    "Create, schedule, and execute "
+                                    "monitoring batches through saved profiles."
+                                ),
                                 size=12,
                                 color=hpe.TEXT_SECONDARY,
                             ),
@@ -1336,7 +1460,10 @@ def BatchesView(runtime: FletRuntime, store, connection_store):
                         ft.Container(content=body_left, col={"sm": 12, "md": 4}),
                         ft.Container(
                             content=ft.Stack(
-                                [section_card(body_right, padding=20), blocking_overlay(store.operation)]
+                                [
+                                    section_card(body_right, padding=20),
+                                    blocking_overlay(store.operation),
+                                ]
                             ),
                             col={"sm": 12, "md": 8},
                         ),
@@ -1357,7 +1484,6 @@ def BatchesView(runtime: FletRuntime, store, connection_store):
 
 @ft.component
 def SettingsView(runtime: FletRuntime, store):
-
     def _health_card(title: str, message: str, available: bool):
         color = hpe.HPE_GREEN if available else hpe.WARNING
         icon = ft.Icons.CHECK_CIRCLE if available else ft.Icons.WARNING_AMBER_ROUNDED
@@ -1413,19 +1539,27 @@ def SettingsView(runtime: FletRuntime, store):
     health_card = section_card(
         ft.Column(
             [
-                section_header("Operational Health", "Review local credential and audit readiness."),
+                section_header(
+                    "Operational Health", "Review local credential and audit readiness."
+                ),
                 _health_card(
                     "Credential Storage",
                     f"Windows credential backend ready: {store.keyring_status.source}"
                     if store.keyring_status.available
-                    else f"Credential backend unavailable: {store.keyring_status.reason or 'Unavailable'}",
+                    else (
+                        "Credential backend unavailable: "
+                        f"{store.keyring_status.reason or 'Unavailable'}"
+                    ),
                     store.keyring_status.available,
                 ),
                 _health_card(
                     "Audit Logging",
                     f"Windows Event Log source active: {store.audit_status.source}"
                     if store.audit_status.available
-                    else f"Windows Event Log unavailable: {store.audit_status.reason or 'Unavailable'}",
+                    else (
+                        "Windows Event Log unavailable: "
+                        f"{store.audit_status.reason or 'Unavailable'}"
+                    ),
                     store.audit_status.available,
                 ),
             ],
@@ -1519,7 +1653,10 @@ def SettingsView(runtime: FletRuntime, store):
                         [
                             ft.Text("Application Settings", size=24, weight=ft.FontWeight.W_700),
                             ft.Text(
-                                "Review storage, audit health, and retention controls for the desktop client.",
+                                (
+                                    "Review storage, audit health, and "
+                                    "retention controls for the desktop client."
+                                ),
                                 size=12,
                                 color=hpe.TEXT_SECONDARY,
                             ),

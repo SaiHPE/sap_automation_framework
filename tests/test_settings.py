@@ -2,7 +2,7 @@ from src.domain.models import Settings
 from src.utils.constants import APP_DATA_ROOT
 
 
-def test_settings_from_dict_applies_defaults_and_type_conversion():
+def test_settings_from_dict_applies_defaults_and_type_conversion() -> None:
     settings = Settings.from_dict(
         {
             "storage_root": "C:/Temp/SAP Automation",
@@ -20,7 +20,7 @@ def test_settings_from_dict_applies_defaults_and_type_conversion():
     assert settings.windows_event_logging_enabled is False
 
 
-def test_settings_from_dict_uses_defaults_for_missing_values():
+def test_settings_from_dict_uses_defaults_for_missing_values() -> None:
     settings = Settings.from_dict(None)
 
     assert settings.storage_root == str(APP_DATA_ROOT)

@@ -23,7 +23,7 @@ Working now:
 - SAP landscape entries are loaded from `SAPUILandscape.xml`
 - nested SAP landscape include files are parsed
 - profiles can be saved and deleted
-- auth modes `manual`, `stored_credential`, and `sso` are supported
+- auth strategies `existing_session`, `prompt_password`, and `stored_password` are supported
 - stored credentials use Windows Credential Manager when available
 - the connection flow launches or attaches to SAP GUI through the SAP scripting engine
 - the application can attach to an already logged-in session for the selected SAP system
@@ -124,10 +124,10 @@ These can still cause failures even when the application code is behaving correc
 
 ### 4.3 Engineering / Validation Limitations
 
-- There is no automated functional regression test suite.
-- Current automated validation is limited to packaging checks and the keyring smoke test.
+- There is no automated end-to-end SAP regression suite.
+- Current automated validation includes Ruff, mypy, pytest, packaging checks, and the keyring smoke test.
 - Code signing still depends on runner-side signing material and is not validated locally in this repository.
-- There is no separate launcher wrapper in the repository; source runs are expected through `uv run python src\gui\app.py`.
+- There is no separate launcher wrapper in the repository; source runs are expected through `uv run python -m src.presentation.flet`.
 
 ## 5. Unsupported or Removed Expectations
 

@@ -50,7 +50,7 @@ Primary owners:
 | `ENV-04` | SAP GUI scripting is enabled on the workstation. | `client-owned` | `client` | Client workstation configuration check |
 | `ENV-05` | SAP server-side scripting is enabled for the target system, including `sapgui/user_scripting` where required. | `client-owned` | `client` | SAP basis confirmation or environment validation note |
 | `ENV-06` | `%LOCALAPPDATA%` is writable for the operator account. | `client-owned` | `client` | Target machine validation |
-| `ENV-07` | Windows Credential Manager is available if `stored_credential` mode will be used. | `client-owned` | `client` | `SAP_Automation_KeyringSmoke.exe` result or target machine validation |
+| `ENV-07` | Windows Credential Manager is available if `stored_password` strategy will be used. | `client-owned` | `client` | `SAP_Automation_KeyringSmoke.exe` result or target machine validation |
 | `ENV-08` | Windows Event Log writes are available if audit logging is expected. | `client-owned` | `client` | Windows Event Log validation on target machine |
 | `ENV-09` | The client understands that scheduled execution depends on SAP GUI and a usable logged-in SAP session at runtime. | `implemented` | `release-owner` | `docs/CURRENT_STATE_AND_LIMITATIONS.md`, client handoff notes |
 
@@ -58,8 +58,8 @@ Primary owners:
 
 | ID | Control | Status | Owner | Evidence |
 |----|---------|--------|-------|----------|
-| `SEC-01` | The intended authentication mode for the release is documented as `manual`, `stored_credential`, or `sso`. | `implemented` | `release-owner` | Release record, UAT scope, or client handoff notes |
-| `SEC-02` | Persistent SAP passwords are stored only in Windows Credential Manager when `stored_credential` mode is used. | `implemented` | `engineering` | `src/core/credentials.py`, `docs/SECURITY_AND_DATA_HANDLING.md`, keyring smoke test |
+| `SEC-01` | The intended authentication strategy for the release is documented as `existing_session`, `prompt_password`, or `stored_password`. | `implemented` | `release-owner` | Release record, UAT scope, or client handoff notes |
+| `SEC-02` | Persistent SAP passwords are stored only in Windows Credential Manager when `stored_password` strategy is used. | `implemented` | `engineering` | `src/core/credentials.py`, `docs/SECURITY_AND_DATA_HANDLING.md`, keyring smoke test |
 | `SEC-03` | Passwords are not written to `profiles.json`, `batches.json`, `settings.json`, or `execution_history.json`. | `implemented` | `engineering` | `docs/SECURITY_AND_DATA_HANDLING.md`, release validation record |
 | `SEC-04` | Passwords are not written to local debug logs. | `implemented` | `engineering` | `docs/SECURITY_AND_DATA_HANDLING.md`, release validation record |
 | `SEC-05` | Passwords are not embedded in exported Excel, PDF, or screenshot artifacts. | `implemented` | `engineering` | `docs/SECURITY_AND_DATA_HANDLING.md`, release validation record |
@@ -163,7 +163,7 @@ The following statements should remain explicit in client discussions:
 - SAP Automation is a Windows-only desktop application.
 - The application follows a local-first storage model.
 - The application does not automatically email, upload, or externally transfer generated report content.
-- Persistent SAP passwords are stored only in Windows Credential Manager when `stored_credential` mode is used.
+- Persistent SAP passwords are stored only in Windows Credential Manager when `stored_password` strategy is used.
 - The application writes its own automation audit events to Windows Event Log when enabled and available.
 - The application does not fully audit every manual SAP GUI action performed after login.
 - Central retention, forwarding, monitoring, and review of audit logs remain client-environment responsibilities.

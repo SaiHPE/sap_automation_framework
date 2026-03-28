@@ -3,10 +3,12 @@ SM51 Application Server Overview - SAP Instance List.
 Extracts application server data from SM51 transaction.
 """
 
-from pathlib import Path
-import pandas as pd
-import time
 import logging
+import time
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
 
 from src.utils.constants import EXPORTS_EXCEL_DIR
 
@@ -25,7 +27,7 @@ class SM51Transaction:
     """SM51 Application Server Overview transaction handler."""
 
     @staticmethod
-    def run(session) -> Path:
+    def run(session: Any) -> Path:
         """
         Run SM51 transaction and export server list to Excel.
 
@@ -60,7 +62,7 @@ class SM51Transaction:
         return SM51Transaction._manual_extract(session)
 
     @staticmethod
-    def _try_vbs_export(session) -> Path:
+    def _try_vbs_export(session: Any) -> Path | None:
         """Use VBS-style button presses for export."""
         try:
             output_dir = EXPORTS_EXCEL_DIR
@@ -83,7 +85,7 @@ class SM51Transaction:
                         logger.info(f"SM51: Pressed alternative button ({btn_id})")
                         time.sleep(1)
                         break
-                    except:
+                    except Exception:
                         continue
 
             # Press Export button (btn[20]) on popup
@@ -112,7 +114,7 @@ class SM51Transaction:
                     if export_file.exists():
                         logger.info(f"SM51 VBS export successful: {export_file}")
                         return export_file
-                except:
+                except Exception:
                     pass
 
                 # Try confirm button
@@ -130,7 +132,7 @@ class SM51Transaction:
             return None
 
     @staticmethod
-    def _try_native_export(session) -> Path:
+    def _try_native_export(session: Any) -> Path | None:
         """Use SAP's native grid export (Ctrl+Shift+F7)."""
         try:
             output_dir = EXPORTS_EXCEL_DIR
@@ -147,7 +149,7 @@ class SM51Transaction:
                     if shell and hasattr(shell, "SelectAll"):
                         logger.info(f"Found SM51 table at: {path}")
                         break
-                except:
+                except Exception:
                     continue
 
             if not shell:
@@ -187,7 +189,7 @@ class SM51Transaction:
             return None
 
     @staticmethod
-    def _manual_extract(session) -> Path:
+    def _manual_extract(session: Any) -> Path:
         """Manually extract data from SAP screen or grid."""
         from src.export.excel import export_to_excel
 
@@ -199,7 +201,7 @@ class SM51Transaction:
                 if shell and hasattr(shell, "RowCount"):
                     logger.info(f"Found SM51 table at: {path}")
                     break
-            except:
+            except Exception:
                 continue
 
         if not shell:
@@ -214,14 +216,14 @@ class SM51Transaction:
         try:
             column_order = shell.ColumnOrder
             columns = list(column_order) if column_order else []
-        except:
+        except Exception:
             columns = []
 
         if not columns:
             try:
                 col_count = shell.ColumnCount
                 columns = [f"Col{i}" for i in range(col_count)]
-            except:
+            except Exception:
                 columns = ["Server", "Instance", "Host", "Status", "Type"]
 
         logger.info(f"SM51 table: {row_count} rows, {len(columns)} columns")
@@ -234,7 +236,7 @@ class SM51Transaction:
                 try:
                     value = shell.GetCellValue(row, col_name)
                     row_data[col_name] = value if value else ""
-                except:
+                except Exception:
                     row_data[col_name] = ""
 
             if any(v for v in row_data.values()):
@@ -250,7 +252,7 @@ class SM51Transaction:
         return export_to_excel(df, EXPORTS_EXCEL_DIR, prefix="SM51")
 
     @staticmethod
-    def _text_extract(session) -> Path:
+    def _text_extract(session: Any) -> Path:
         """Extract data from simple text screen."""
         from src.export.excel import export_to_excel
 
@@ -266,12 +268,12 @@ class SM51Transaction:
                         elem = session.FindById(f"wnd[0]/usr/lbl[{col},{row}]")
                         if elem and elem.Text:
                             server_info[f"Col{col}"] = elem.Text.strip()
-                    except:
+                    except Exception:
                         continue
 
                 if server_info:
                     data.append(server_info)
-            except:
+            except Exception:
                 continue
 
         if data:
@@ -286,7 +288,7 @@ class SM51Transaction:
         return export_to_excel(df, EXPORTS_EXCEL_DIR, prefix="SM51")
 
     @staticmethod
-    def _clipboard_extract(shell) -> list:
+    def _clipboard_extract(shell: Any) -> list[dict[str, str]]:
         """Extract data using clipboard."""
         import subprocess
 
@@ -311,7 +313,7 @@ class SM51Transaction:
                     for line in lines[1:]:
                         values = line.split("\t")
                         if len(values) == len(headers):
-                            data.append(dict(zip(headers, values)))
+                            data.append(dict(zip(headers, values, strict=False)))
                     logger.info(f"SM51 clipboard extract got {len(data)} rows")
                     return data
         except Exception as e:

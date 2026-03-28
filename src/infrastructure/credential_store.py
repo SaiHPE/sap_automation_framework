@@ -1,6 +1,11 @@
 """Windows Credential Manager adapter."""
 
-from src.core.credentials import check_keyring_backend, delete_password, get_password, store_password
+from src.core.credentials import (
+    check_keyring_backend,
+    delete_password,
+    get_password,
+    store_password,
+)
 from src.domain.models import CredentialStatus, HealthStatus
 
 
@@ -27,7 +32,10 @@ class CredentialManagerStore:
             return CredentialStatus(
                 available=True,
                 has_password=False,
-                message="Save the profile first, then add a stored password if you want to use that strategy.",
+                message=(
+                    "Save the profile first, then add a stored password "
+                    "if you want to use that strategy."
+                ),
             )
         has_password = bool(get_password(profile_id))
         return CredentialStatus(

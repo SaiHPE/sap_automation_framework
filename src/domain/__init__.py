@@ -1,6 +1,9 @@
 """Domain models and transaction metadata."""
 
 from src.domain.models import (
+    LOGIN_STRATEGY_EXISTING_SESSION,
+    LOGIN_STRATEGY_PROMPT_PASSWORD,
+    LOGIN_STRATEGY_STORED_PASSWORD,
     Batch,
     BatchDraft,
     BatchRunResult,
@@ -12,15 +15,12 @@ from src.domain.models import (
     FileRecord,
     HealthStatus,
     HistoryEntry,
-    LOGIN_STRATEGY_EXISTING_SESSION,
-    LOGIN_STRATEGY_PROMPT_PASSWORD,
-    LOGIN_STRATEGY_STORED_PASSWORD,
     OperationState,
     Profile,
     ProfileDraft,
     RunRequest,
-    Settings,
     SapConnection,
+    Settings,
     TransactionRunResult,
     WorkspaceSnapshot,
 )

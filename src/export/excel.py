@@ -2,11 +2,12 @@
 Excel export utilities.
 """
 
-import pandas as pd
-from pathlib import Path
-from datetime import datetime
-from typing import Optional, Union
 import logging
+from datetime import datetime
+from pathlib import Path
+from typing import Optional, Union
+
+import pandas as pd
 
 from src.utils.audit import audit_event
 from src.utils.constants import EXPORTS_EXCEL_DIR
@@ -15,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 def export_to_excel(
-    data: Union[pd.DataFrame, list, dict],
-    output_path: Optional[Path] = None,
+    data: pd.DataFrame | list | dict,
+    output_path: Path | None = None,
     sheet_name: str = "Data",
     prefix: str = "export",
 ) -> Path:

@@ -2,9 +2,9 @@
 Windows Credential Manager integration via keyring.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import Optional
-import logging
 
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
@@ -53,7 +53,7 @@ def store_password(profile_id: str, password: str) -> None:
     keyring.set_password(_service_name(profile_id), KEYRING_ACCOUNT_NAME, password)
 
 
-def get_password(profile_id: str) -> Optional[str]:
+def get_password(profile_id: str) -> str | None:
     """Fetch a password from Windows Credential Manager."""
     return keyring.get_password(_service_name(profile_id), KEYRING_ACCOUNT_NAME)
 

@@ -1,20 +1,18 @@
-"""
-Screenshot capture for SAP GUI window.
-Uses PrintWindow API to capture window even when in background.
-Handles Windows DPI scaling properly.
-"""
+"""Screenshot capture for SAP GUI windows."""
 
+from __future__ import annotations
+
+import ctypes
+import logging
+import time
+from datetime import datetime
+from pathlib import Path
+
+import win32api
+import win32con
 import win32gui
 import win32ui
-import win32con
-import win32api
 from PIL import Image
-from pathlib import Path
-from datetime import datetime
-from typing import Optional
-import logging
-import ctypes
-import time
 
 from src.utils.audit import audit_event
 from src.utils.constants import EXPORTS_SCREENSHOTS_DIR
@@ -28,14 +26,14 @@ PW_RENDERFULLCONTENT = 2
 # Enable DPI awareness to get correct window dimensions
 try:
     ctypes.windll.shcore.SetProcessDpiAwareness(2)  # Per-monitor DPI aware
-except:
+except Exception:
     try:
         ctypes.windll.user32.SetProcessDPIAware()  # System DPI aware (fallback)
-    except:
+    except Exception:
         pass
 
 
-def get_dpi_scale():
+def get_dpi_scale() -> float:
     """Get the current DPI scaling factor."""
     try:
         user32 = ctypes.windll.user32
@@ -43,13 +41,11 @@ def get_dpi_scale():
         dpi = ctypes.windll.gdi32.GetDeviceCaps(dc, 88)  # LOGPIXELSX
         user32.ReleaseDC(0, dc)
         return dpi / 96.0  # 96 DPI is 100% scaling
-    except:
+    except Exception:
         return 1.0
 
 
-def capture_sap_window(
-    output_path: Optional[Path] = None, prefix: str = "screenshot"
-) -> Optional[Path]:
+def capture_sap_window(output_path: Path | None = None, prefix: str = "screenshot") -> Path | None:
     """
     Capture the SAP GUI window using PrintWindow API.
     Works even when window is in background.
@@ -64,7 +60,7 @@ def capture_sap_window(
         Path to saved screenshot, or None if capture failed
     """
     # Find SAP window by enumerating all windows
-    sap_windows = []
+    sap_windows: list[tuple[int, str, str]] = []
 
     def enum_callback(handle, results):
         if win32gui.IsWindowVisible(handle):
@@ -189,16 +185,14 @@ def capture_sap_window(
 
     except Exception as e:
         logger.error(f"Screenshot capture failed: {e}")
-        import traceback
-
-        traceback.print_exc()
+        logger.debug("Screenshot capture traceback", exc_info=True)
         # Fallback to bring-to-front method
         return capture_window_bringtofront(hwnd, output_path, prefix)
 
 
 def capture_window_bringtofront(
-    hwnd, output_path: Optional[Path] = None, prefix: str = "screenshot"
-) -> Optional[Path]:
+    hwnd, output_path: Path | None = None, prefix: str = "screenshot"
+) -> Path | None:
     """
     Fallback: bring SAP window to front and use screen capture.
     This always works but requires window to be visible.
@@ -214,7 +208,7 @@ def capture_window_bringtofront(
         try:
             shell = ctypes.windll.shell32
             shell.ShellExecuteW(None, "open", "", None, None, 1)
-        except:
+        except Exception:
             pass
 
         win32gui.SetForegroundWindow(hwnd)

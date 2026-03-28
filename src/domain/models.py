@@ -10,7 +10,6 @@ from uuid import uuid4
 
 from src.utils.constants import APP_DATA_ROOT
 
-
 LOGIN_STRATEGY_EXISTING_SESSION = "existing_session"
 LOGIN_STRATEGY_PROMPT_PASSWORD = "prompt_password"
 LOGIN_STRATEGY_STORED_PASSWORD = "stored_password"
@@ -72,7 +71,7 @@ class ProfileDraft:
     login_strategy: str = LOGIN_STRATEGY_EXISTING_SESSION
 
     @classmethod
-    def empty(cls) -> "ProfileDraft":
+    def empty(cls) -> ProfileDraft:
         return cls()
 
     def build(self) -> Profile:
@@ -94,7 +93,7 @@ class ProfileDraft:
         )
 
     @classmethod
-    def from_profile(cls, profile: Profile) -> "ProfileDraft":
+    def from_profile(cls, profile: Profile) -> ProfileDraft:
         return cls(
             id=profile.id,
             name=profile.name,
@@ -133,7 +132,7 @@ class BatchDraft:
     enabled: bool = False
 
     @classmethod
-    def empty(cls) -> "BatchDraft":
+    def empty(cls) -> BatchDraft:
         return cls()
 
     def build(self) -> Batch:
@@ -147,7 +146,7 @@ class BatchDraft:
         )
 
     @classmethod
-    def from_batch(cls, batch: Batch) -> "BatchDraft":
+    def from_batch(cls, batch: Batch) -> BatchDraft:
         return cls(
             id=batch.id,
             name=batch.name,
@@ -178,7 +177,7 @@ class Settings:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any] | None) -> "Settings":
+    def from_dict(cls, data: dict[str, Any] | None) -> Settings:
         data = data or {}
         return cls(
             storage_root=str(data.get("storage_root", APP_DATA_ROOT)),
@@ -245,7 +244,7 @@ class ExecutionContext:
     audit_session_id: str = ""
 
     @classmethod
-    def disconnected(cls) -> "ExecutionContext":
+    def disconnected(cls) -> ExecutionContext:
         return cls()
 
 
@@ -262,11 +261,11 @@ class OperationState:
     can_retry: bool = False
 
     @classmethod
-    def idle(cls, message: str = "", detail: str = "") -> "OperationState":
+    def idle(cls, message: str = "", detail: str = "") -> OperationState:
         return cls(status="idle", message=message, detail=detail)
 
     @classmethod
-    def validating(cls, message: str, detail: str = "") -> "OperationState":
+    def validating(cls, message: str, detail: str = "") -> OperationState:
         return cls(
             status="validating",
             message=message,
@@ -276,9 +275,7 @@ class OperationState:
         )
 
     @classmethod
-    def running(
-        cls, message: str, detail: str = "", *, is_blocking: bool = True
-    ) -> "OperationState":
+    def running(cls, message: str, detail: str = "", *, is_blocking: bool = True) -> OperationState:
         return cls(
             status="running",
             message=message,
@@ -288,7 +285,7 @@ class OperationState:
         )
 
     @classmethod
-    def success(cls, message: str, detail: str = "") -> "OperationState":
+    def success(cls, message: str, detail: str = "") -> OperationState:
         return cls(
             status="success",
             message=message,
@@ -298,9 +295,7 @@ class OperationState:
         )
 
     @classmethod
-    def error(
-        cls, message: str, detail: str = "", *, can_retry: bool = True
-    ) -> "OperationState":
+    def error(cls, message: str, detail: str = "", *, can_retry: bool = True) -> OperationState:
         return cls(
             status="error",
             message=message,
@@ -387,7 +382,7 @@ class WorkspaceSnapshot:
     connections: tuple[SapConnection, ...] = ()
     history: tuple[HistoryEntry, ...] = ()
     settings: Settings | None = None
-    keyring_status: HealthStatus = field(default_factory=HealthStatus)
-    audit_status: HealthStatus = field(default_factory=HealthStatus)
+    keyring_status: HealthStatus = field(default_factory=lambda: HealthStatus(available=False))
+    audit_status: HealthStatus = field(default_factory=lambda: HealthStatus(available=False))
     execution_context: ExecutionContext = field(default_factory=ExecutionContext.disconnected)
     next_run_by_batch_id: dict[str, str] = field(default_factory=dict)

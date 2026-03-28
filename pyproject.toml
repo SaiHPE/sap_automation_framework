@@ -1,6 +1,6 @@
 [project]
 name = "sap-automation"
-version = "3.0.0"
+version = "0.1.0"
 description = "Windows desktop automation for SAP GUI monitoring transactions."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -20,9 +20,13 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+  "mypy>=1.18.2,<2.0.0",
+  "pandas-stubs>=2.3.2.250926,<3.0.0",
   "pre-commit>=4.2.0,<5.0.0",
   "pytest>=8.4.0,<9.0.0",
   "ruff>=0.13.0,<0.14.0",
+  "types-pywin32>=311.0.0.20251022,<312.0.0",
+  "types-reportlab>=4.4.3.20251021,<5.0.0",
 ]
 release = [
   "pip-audit>=2.10.0,<3.0.0",
@@ -47,5 +51,43 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["F"]
+select = ["E", "F", "I", "B", "UP"]
 ignore = ["F401", "F841"]
+
+[tool.mypy]
+python_version = "3.10"
+check_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = [
+  "apscheduler.*",
+  "flet.*",
+  "pythoncom",
+  "win32api",
+  "win32com",
+  "win32com.client",
+  "win32con",
+  "win32evtlog",
+  "win32evtlogutil",
+  "win32gui",
+  "win32security",
+  "win32ui",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+  "src.core.sap_utils",
+  "src.core.screenshot",
+  "src.infrastructure.sap.transactions.*",
+  "src.infrastructure.sap_gateway",
+  "src.presentation.flet.app",
+  "tests.*",
+]
+disallow_incomplete_defs = false
+disallow_untyped_defs = false

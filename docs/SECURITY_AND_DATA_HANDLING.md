@@ -15,18 +15,18 @@ SAP Automation uses a local-first operating model:
 
 ## 2. Credentials
 
-Supported authentication modes:
-- `manual`
-- `stored_credential`
-- `sso`
+Supported authentication strategies:
+- `existing_session`
+- `prompt_password`
+- `stored_password`
 
 Credential behavior by mode:
 
-| Mode | Password persistence | Current behavior |
-|------|----------------------|------------------|
-| `manual` | None | Password is used for the current login flow only |
-| `stored_credential` | Windows Credential Manager only | Password is stored and retrieved through `keyring` |
-| `sso` | None | Application relies on SAP/Windows SSO or a user-completed SAP login |
+| Strategy | Password persistence | Current behavior |
+|----------|----------------------|------------------|
+| `existing_session` | None | Application attaches only to an already logged-in SAP session that matches the profile |
+| `prompt_password` | None | Password is used for the current login flow only |
+| `stored_password` | Windows Credential Manager only | Password is stored and retrieved through `keyring` |
 
 Passwords are not stored in:
 - `profiles.json`
@@ -94,7 +94,7 @@ Deletion:
 - exports can be deleted from the Files screen
 - history entries can be deleted from the History screen
 - profiles can be deleted from the Connection screen
-- stored credentials can be deleted when deleting a profile or changing away from `stored_credential`
+- stored credentials can be deleted when deleting a profile or changing away from `stored_password`
 - retention cleanup deletes expired local exports, history entries, and debug logs
 
 ## 6. Retention

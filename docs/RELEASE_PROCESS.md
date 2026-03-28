@@ -129,7 +129,7 @@ This repository does not currently implement:
 ## 8. GitHub Actions
 
 The repository now contains GitHub automation under `.github/workflows/`:
-- `ci.yml` verifies the lockfile, runs Ruff, and runs pytest on Windows
+- `ci.yml` verifies the lockfile, runs Ruff, runs mypy, and runs pytest on Windows
 - `release.yml` builds tagged Windows releases from `uv.lock`, generates dependency evidence, generates an SBOM, stages executable assets, and publishes a GitHub Release
 
 Current hosted-runner prerequisites:
@@ -147,6 +147,6 @@ Current maintained runtime dependencies are declared in `pyproject.toml` and loc
 
 For developers only:
 - install dependencies with `uv sync --locked --group dev`
-- run from source with `uv run python src\gui\app.py`
+- run from source with `uv run python -m src.presentation.flet`
 
-Source-based development should use `uv run python src\gui\app.py`.
+Source-based development should use `uv run python -m src.presentation.flet`.

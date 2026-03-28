@@ -39,7 +39,7 @@ Use this checklist to close `BRI-03`, `HND-01`, and `HND-02`.
 | Windows endpoint prerequisites | | |
 | SAP GUI installation and scripting enablement | | |
 | SAP Logon entry configuration | | |
-| Credential Manager availability if `stored_credential` mode is used | | |
+| Credential Manager availability if `stored_password` strategy is used | | |
 | Windows Event Log / SIEM handling if audit retention is required | | |
 | Named support owners provided by client | | |
 

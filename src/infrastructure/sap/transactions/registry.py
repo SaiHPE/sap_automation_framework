@@ -1,9 +1,11 @@
 """Infrastructure registry for concrete SAP transaction handlers."""
 
+from pathlib import Path
+
 from src.domain.transactions import get_transaction_definition
 
 
-def run_transaction(tcode: str, session):
+def run_transaction(tcode: str, session: object) -> Path:
     """Execute a supported transaction handler."""
     normalized = get_transaction_definition(tcode).code
 

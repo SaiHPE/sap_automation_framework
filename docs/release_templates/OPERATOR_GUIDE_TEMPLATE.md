@@ -14,17 +14,17 @@ SAP Automation is a Windows desktop application for running the supported SAP mo
 
 ## Authentication Modes
 
-| Mode | What it means |
-|------|---------------|
-| `manual` | Enter SAP credentials during the connection flow for the current run only |
-| `stored_credential` | Store the SAP password in Windows Credential Manager for reuse |
-| `sso` | Use SAP or Windows SSO behavior where available |
+| Strategy | What it means |
+|----------|---------------|
+| `existing_session` | Attach only to an already logged-in SAP session that matches the saved profile |
+| `prompt_password` | Enter SAP credentials during the connection flow for the current run only |
+| `stored_password` | Store the SAP password in Windows Credential Manager for reuse |
 
 ## Profiles and Credentials
 
 - Profiles store non-secret connection metadata only.
-- If `stored_credential` mode is used, the password is stored in Windows Credential Manager, not in the application JSON files.
-- Deleting a profile or switching away from `stored_credential` should remove the stored credential for that profile.
+- If `stored_password` strategy is used, the password is stored in Windows Credential Manager, not in the application JSON files.
+- Deleting a profile or switching away from `stored_password` should remove the stored credential for that profile.
 
 ## Outputs and Storage
 

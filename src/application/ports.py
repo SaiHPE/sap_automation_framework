@@ -4,19 +4,20 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from src.domain.models import (
     Batch,
     ConnectResult,
     CredentialStatus,
+    FileCategory,
     FileRecord,
     HealthStatus,
     HistoryEntry,
     Profile,
     RunRequest,
-    Settings,
     SapConnection,
+    Settings,
     TransactionRunResult,
 )
 
@@ -81,8 +82,8 @@ class SapGateway(Protocol):
 
 class FileGateway(Protocol):
     def storage_root(self) -> Path: ...
-    def folder_for_category(self, category: str) -> Path: ...
-    def list_files(self, category: str, limit: int = 20) -> list[FileRecord]: ...
+    def folder_for_category(self, category: FileCategory) -> Path: ...
+    def list_files(self, category: FileCategory, limit: int = 20) -> list[FileRecord]: ...
     def open_path(self, path: Path) -> None: ...
     def delete_file(self, path: Path) -> bool: ...
     def delete_files_older_than(self, root: Path, days: int) -> int: ...
@@ -99,4 +100,4 @@ class SchedulerGateway(Protocol):
 
 class AuditSink(Protocol):
     def initialize(self, settings: Settings) -> HealthStatus: ...
-    def record(self, action: str, result: str, **payload) -> None: ...
+    def record(self, action: str, result: str, **payload: Any) -> None: ...

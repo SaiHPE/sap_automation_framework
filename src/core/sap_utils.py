@@ -2,19 +2,18 @@
 SAP utility functions.
 """
 
+import logging
 import os
 import subprocess
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
 from urllib.parse import unquote, urlparse
-import logging
 
 logger = logging.getLogger(__name__)
 
 
-def _normalize_token(value: Optional[str]) -> str:
+def _normalize_token(value: str | None) -> str:
     """Return a normalized string token for relaxed comparisons."""
     return (value or "").strip().casefold()
 
@@ -40,7 +39,7 @@ def _get_primary_landscape_file() -> Path:
     return Path(os.environ.get("APPDATA", "")) / "SAP" / "Common" / "SAPUILandscape.xml"
 
 
-def _include_url_to_path(include_url: str) -> Optional[Path]:
+def _include_url_to_path(include_url: str) -> Path | None:
     """Convert SAP landscape include URLs to a local filesystem path."""
     if not include_url:
         return None
@@ -65,7 +64,7 @@ def _connection_id(name: str, sid: str, uuid: str, server: str) -> str:
 
 
 def _parse_landscape_file(
-    landscape_file: Path, seen_files: Set[Path], connections: List[Dict]
+    landscape_file: Path, seen_files: set[Path], connections: list[dict]
 ) -> None:
     """Parse a SAP landscape file and any nested includes."""
     if not landscape_file.exists():
@@ -110,7 +109,7 @@ def _parse_landscape_file(
         logger.error(f"Error reading SAP landscape '{resolved_file}': {e}")
 
 
-def load_sap_connections() -> List[Dict]:
+def load_sap_connections() -> list[dict]:
     """
     Read SAP connections from SAP Logon configuration files.
 
@@ -122,10 +121,10 @@ def load_sap_connections() -> List[Dict]:
         logger.warning(f"SAP Landscape file not found: {landscape_file}")
         return []
 
-    raw_connections: List[Dict] = []
+    raw_connections: list[dict] = []
     _parse_landscape_file(landscape_file, set(), raw_connections)
 
-    deduped_connections: List[Dict] = []
+    deduped_connections: list[dict] = []
     seen_ids = set()
     for connection in raw_connections:
         connection_id = connection.get("id", "")
@@ -138,7 +137,7 @@ def load_sap_connections() -> List[Dict]:
     return deduped_connections
 
 
-def get_connection_by_sid(sid: str) -> Optional[Dict]:
+def get_connection_by_sid(sid: str) -> dict | None:
     """Get connection details by SID."""
     connections = load_sap_connections()
     for conn in connections:
@@ -147,7 +146,7 @@ def get_connection_by_sid(sid: str) -> Optional[Dict]:
     return None
 
 
-def get_connection_by_value(value: str) -> Optional[Dict]:
+def get_connection_by_value(value: str) -> dict | None:
     """Find a SAP connection by stored id, UUID, name, or SID."""
     if not value:
         return None
@@ -164,7 +163,7 @@ def get_connection_by_value(value: str) -> Optional[Dict]:
     return None
 
 
-def get_sapshcut_path() -> Optional[Path]:
+def get_sapshcut_path() -> Path | None:
     """Get path to sapshcut.exe for launching SAP."""
     common_paths = [
         Path(r"C:\Program Files\SAP\FrontEnd\SAPGUI\sapshcut.exe"),
@@ -296,7 +295,7 @@ def session_is_ready(session) -> bool:
     return not session_is_login_screen(session)
 
 
-def describe_connection(connection) -> Dict:
+def describe_connection(connection) -> dict:
     """Return safe diagnostics for a live SAP connection."""
     session_count = _child_count(connection)
     sessions = []
@@ -326,7 +325,7 @@ def describe_connection(connection) -> Dict:
     }
 
 
-def describe_application(app) -> List[Dict]:
+def describe_application(app) -> list[dict]:
     """Return safe diagnostics for the current SAP scripting application."""
     diagnostics = []
     for conn_idx in range(_child_count(app)):
@@ -340,7 +339,7 @@ def describe_application(app) -> List[Dict]:
     return diagnostics
 
 
-def connection_matches(connection, selected: Optional[Dict]) -> bool:
+def connection_matches(connection, selected: dict | None) -> bool:
     """Match a live SAP GUI connection to a selected SAP Logon entry."""
     if not selected:
         return True
@@ -380,7 +379,7 @@ def connection_matches(connection, selected: Optional[Dict]) -> bool:
     return False
 
 
-def find_matching_connection(app, selected: Optional[Dict]):
+def find_matching_connection(app, selected: dict | None):
     """Find a live SAP GUI connection for the selected SAP Logon entry."""
     try:
         connection_count = app.Children.Count
@@ -398,7 +397,7 @@ def find_session_in_connection(
     connection,
     require_user: bool = True,
     allow_ready_session_without_user: bool = False,
-) -> Tuple[Optional[object], str]:
+) -> tuple[object | None, str]:
     """Find a SAP session directly inside a known connection."""
     for session_idx in range(_child_count(connection)):
         session = connection.Children(session_idx)
@@ -419,10 +418,10 @@ def find_session_in_connection(
 
 def find_matching_session(
     app,
-    selected: Optional[Dict],
+    selected: dict | None,
     require_user: bool = True,
     allow_ready_session_without_user: bool = False,
-) -> Tuple[Optional[object], str]:
+) -> tuple[object | None, str]:
     """Find a SAP session for the selected SAP Logon entry."""
     try:
         connection_count = app.Children.Count
@@ -461,10 +460,10 @@ def wait_for_session_element(
 
 def get_session_for_connection(
     win32com_client,
-    selected: Optional[Dict],
+    selected: dict | None,
     require_user: bool = True,
     allow_ready_session_without_user: bool = False,
-) -> Tuple[Optional[object], str]:
+) -> tuple[object | None, str]:
     """Return a fresh session COM object for the selected connection in the current thread."""
     app = get_running_application(win32com_client)
     if not app:
@@ -477,7 +476,7 @@ def get_session_for_connection(
     )
 
 
-def get_session_connection_context(session, selected: Optional[Dict] = None) -> Dict:
+def get_session_connection_context(session, selected: dict | None = None) -> dict:
     """Resolve the best available connection metadata for a live SAP session."""
     if selected:
         return dict(selected)

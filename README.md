@@ -1,22 +1,22 @@
 # SAP Automation
 
-SAP Automation is a Windows desktop application for running a small set of SAP GUI monitoring transactions, capturing local outputs, and keeping an auditable local operating model.
+SAP Automation is a Windows desktop application for running a small set of SAP GUI monitoring transactions, capturing managed local outputs, and keeping an auditable local operating model.
 
-This repository reflects the current application state as of March 26, 2026.
+This repository reflects the current application state as of March 27, 2026.
 
 ## Current Scope
 
 The current shipped scope is intentionally narrow:
 - SAP GUI connection management using SAP Logon entries
-- Authentication modes: `manual`, `stored_credential`, and `sso`
+- Profile-based authentication strategies: `existing_session`, `prompt_password`, and `stored_password`
 - Supported transactions: `SM50`, `SM51`, `ST06`, and `DB02`
-- Local exports: Excel, screenshots, and optional PDF reports
-- Batch creation and scheduled batch execution
-- Local retention cleanup for exports, history, and debug logs
+- Local outputs: Excel, screenshots, and optional PDF reports
+- Batch creation, scheduling, and manual execution
+- Retention cleanup for exports, history, and debug logs
 - Windows Event Log audit events for key application actions
 
 Not in scope for the current version:
-- SMTP/email notifications
+- SMTP or email notifications
 - Office macros or Excel VBA
 - Transactions beyond `SM50`, `SM51`, `ST06`, and `DB02`
 - Non-Windows deployment
@@ -62,7 +62,7 @@ uv lock
 Run from source:
 
 ```powershell
-uv run python src\gui\app.py
+uv run python -m src.presentation.flet
 ```
 
 Run the keyring smoke test:
@@ -75,6 +75,16 @@ Install local commit hooks:
 
 ```powershell
 uv run pre-commit install
+```
+
+Quality commands:
+
+```powershell
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy src tests
+uv run pytest
+uv run pre-commit run --all-files
 ```
 
 ## Packaging
@@ -93,11 +103,11 @@ That build script:
 - runs the packaged keyring smoke test
 - writes `dist\SHA256SUMS.txt`
 
-GitHub automation now lives under `.github/workflows/`:
-- `ci.yml` for lock verification, Ruff, and pytest
+GitHub automation lives under `.github/workflows/`:
+- `ci.yml` for lock verification, Ruff, mypy, and pytest
 - `release.yml` for tagged Windows release builds, dependency evidence, SBOM generation, executable staging, and GitHub Release publication
 
-Manual release-evidence tooling lives under `tools\release\`. The current release-control docs and templates live under `docs\release_governance\` and `docs\release_templates\`. Advanced signing remains a separate operational step and is intentionally not part of the default GitHub release workflow yet.
+Manual release-evidence tooling lives under `tools\release\`. The current release-control docs and templates live under `docs\release_governance\` and `docs\release_templates\`. Advanced signing remains a separate operational step and is intentionally not part of the default GitHub release workflow.
 
 ## Documentation
 

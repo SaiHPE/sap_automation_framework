@@ -2,8 +2,8 @@
 Packaged-app smoke test for Windows Credential Manager access.
 """
 
-from pathlib import Path
 import sys
+from pathlib import Path
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

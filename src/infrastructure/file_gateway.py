@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-from pathlib import Path
 import os
 import subprocess
+from datetime import datetime, timedelta
+from pathlib import Path
 
-from src.domain.models import FileRecord
-from src.utils.constants import APP_DATA_ROOT, EXPORTS_EXCEL_DIR, EXPORTS_PDF_DIR, EXPORTS_SCREENSHOTS_DIR
+from src.domain.models import FileCategory, FileRecord
+from src.utils.constants import (
+    APP_DATA_ROOT,
+    EXPORTS_EXCEL_DIR,
+    EXPORTS_PDF_DIR,
+    EXPORTS_SCREENSHOTS_DIR,
+)
 
 _MANAGED_FILE_EXTENSIONS = {
     "excel": {".xlsx", ".xlsm", ".xls"},
@@ -34,17 +39,17 @@ class ManagedFileGateway:
     def storage_root(self) -> Path:
         return APP_DATA_ROOT
 
-    def folder_for_category(self, category: str) -> Path:
-        mapping = {
+    def folder_for_category(self, category: FileCategory) -> Path:
+        mapping: dict[FileCategory, Path] = {
             "excel": EXPORTS_EXCEL_DIR,
             "screenshots": EXPORTS_SCREENSHOTS_DIR,
             "pdf": EXPORTS_PDF_DIR,
         }
-        folder = mapping.get(category, EXPORTS_EXCEL_DIR)
+        folder = mapping[category]
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
-    def list_files(self, category: str, limit: int = 20) -> list[FileRecord]:
+    def list_files(self, category: FileCategory, limit: int = 20) -> list[FileRecord]:
         folder = self.folder_for_category(category)
         allowed_extensions = _MANAGED_FILE_EXTENSIONS.get(category, set())
         files = [
@@ -59,7 +64,7 @@ class ManagedFileGateway:
             "excel": "Excel",
             "screenshots": "Screenshot",
             "pdf": "PDF",
-        }.get(category, "File")
+        }[category]
         return [
             FileRecord(
                 category=category,

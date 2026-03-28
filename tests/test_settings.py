@@ -1,5 +1,5 @@
+from src.domain.models import Settings
 from src.utils.constants import APP_DATA_ROOT
-from src.config.settings import Settings
 
 
 def test_settings_from_dict_applies_defaults_and_type_conversion():

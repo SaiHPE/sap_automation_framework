@@ -5,7 +5,7 @@ Audit and Windows Event Log helpers.
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 import getpass
 import json
 import logging
@@ -27,7 +27,7 @@ except Exception:  # pragma: no cover - only triggered when pywin32 is unavailab
     win32security = None
 
 if TYPE_CHECKING:
-    from src.config.settings import Settings
+    from src.domain.models import Settings
 
 logger = logging.getLogger(__name__)
 
@@ -231,7 +231,7 @@ def _resolve_operator_identity() -> OperatorIdentity:
 def _base_payload(action: str, result: str, operator_user: str) -> Dict[str, Any]:
     """Build the universal audit payload fields."""
     return {
-        "timestamp": datetime.utcnow().isoformat() + "Z",
+        "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "action": action,
         "result": result,
         "operator_user": operator_user,

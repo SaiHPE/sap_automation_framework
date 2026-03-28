@@ -11,11 +11,6 @@ from keyring.errors import KeyringError, PasswordDeleteError
 
 logger = logging.getLogger(__name__)
 
-AUTH_MODE_MANUAL = "manual"
-AUTH_MODE_STORED = "stored_credential"
-AUTH_MODE_SSO = "sso"
-SUPPORTED_AUTH_MODES = (AUTH_MODE_MANUAL, AUTH_MODE_STORED, AUTH_MODE_SSO)
-
 KEYRING_SERVICE_PREFIX = "sap-automation"
 KEYRING_ACCOUNT_NAME = "sap-password"
 
@@ -29,14 +24,14 @@ class KeyringStatus:
     reason: str = ""
 
 
-def build_credential_ref(profile_name: str) -> str:
-    """Return the deterministic credential reference for a profile."""
-    return (profile_name or "").strip()
+def build_credential_ref(profile_id: str) -> str:
+    """Return the stable key used for a profile credential."""
+    return (profile_id or "").strip()
 
 
-def _service_name(credential_ref: str) -> str:
-    """Build the fixed keyring service-name pattern."""
-    return f"{KEYRING_SERVICE_PREFIX}/{credential_ref}"
+def _service_name(profile_id: str) -> str:
+    """Build the keyring service name for a profile id."""
+    return f"{KEYRING_SERVICE_PREFIX}/profile/{build_credential_ref(profile_id)}"
 
 
 def check_keyring_backend() -> KeyringStatus:
@@ -53,20 +48,20 @@ def check_keyring_backend() -> KeyringStatus:
         return KeyringStatus(False, "unavailable", str(exc))
 
 
-def store_password(credential_ref: str, password: str) -> None:
+def store_password(profile_id: str, password: str) -> None:
     """Persist a password in Windows Credential Manager."""
-    keyring.set_password(_service_name(credential_ref), KEYRING_ACCOUNT_NAME, password)
+    keyring.set_password(_service_name(profile_id), KEYRING_ACCOUNT_NAME, password)
 
 
-def get_password(credential_ref: str) -> Optional[str]:
+def get_password(profile_id: str) -> Optional[str]:
     """Fetch a password from Windows Credential Manager."""
-    return keyring.get_password(_service_name(credential_ref), KEYRING_ACCOUNT_NAME)
+    return keyring.get_password(_service_name(profile_id), KEYRING_ACCOUNT_NAME)
 
 
-def delete_password(credential_ref: str) -> bool:
+def delete_password(profile_id: str) -> bool:
     """Delete a password from Windows Credential Manager."""
     try:
-        keyring.delete_password(_service_name(credential_ref), KEYRING_ACCOUNT_NAME)
+        keyring.delete_password(_service_name(profile_id), KEYRING_ACCOUNT_NAME)
         return True
     except PasswordDeleteError:
         return False

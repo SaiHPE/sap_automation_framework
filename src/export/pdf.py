@@ -271,8 +271,6 @@ def create_batch_report(batch_result) -> Path:
     Returns:
         Path to generated PDF
     """
-    from src.services.batch_runner import BatchResult
-
     output_dir = EXPORTS_PDF_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
 

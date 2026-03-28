@@ -477,21 +477,6 @@ def get_session_for_connection(
     )
 
 
-def get_first_session(win32com_client):
-    """Return the first available SAP GUI session."""
-    app = get_running_application(win32com_client)
-    if not app:
-        return None
-    try:
-        for conn_idx in range(app.Children.Count):
-            connection = app.Children(conn_idx)
-            for session_idx in range(connection.Children.Count):
-                return connection.Children(session_idx)
-    except Exception:
-        logger.debug("Failed to read SAP GUI sessions", exc_info=True)
-    return None
-
-
 def get_session_connection_context(session, selected: Optional[Dict] = None) -> Dict:
     """Resolve the best available connection metadata for a live SAP session."""
     if selected:

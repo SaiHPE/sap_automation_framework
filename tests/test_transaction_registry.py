@@ -1,6 +1,6 @@
 import pytest
 
-from src.transactions.registry import (
+from src.domain.transactions import (
     SUPPORTED_TRANSACTION_CODES,
     SUPPORTED_TRANSACTIONS,
     get_transaction_definition,

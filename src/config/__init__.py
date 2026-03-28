@@ -1,42 +1,5 @@
-"""
-Configuration management for SAP Automation.
-"""
+"""Configuration helpers for low-level JSON storage."""
 
-from src.config.loader import load_json, save_json
-from src.config.profiles import (
-    Profile,
-    load_profiles,
-    save_profiles,
-    get_profile_by_name,
-    add_or_update_profile,
-    delete_profile,
-)
-from src.config.batches import (
-    Batch,
-    load_batches,
-    save_batches,
-    get_batch,
-    add_or_update_batch,
-    delete_batch,
-)
-from src.config.settings import Settings, load_settings, save_settings
+from src.config.loader import get_config_path, load_json, save_json
 
-__all__ = [
-    "load_json",
-    "save_json",
-    "Profile",
-    "load_profiles",
-    "save_profiles",
-    "get_profile_by_name",
-    "add_or_update_profile",
-    "delete_profile",
-    "Batch",
-    "load_batches",
-    "save_batches",
-    "get_batch",
-    "add_or_update_batch",
-    "delete_batch",
-    "Settings",
-    "load_settings",
-    "save_settings",
-]
+__all__ = ["get_config_path", "load_json", "save_json"]

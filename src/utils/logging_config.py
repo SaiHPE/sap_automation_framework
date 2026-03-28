@@ -5,7 +5,7 @@ Logging configuration for SAP Automation.
 import logging
 from logging.handlers import TimedRotatingFileHandler
 
-from src.config.settings import Settings
+from src.domain.models import Settings
 from src.utils.constants import LOGS_DIR
 
 

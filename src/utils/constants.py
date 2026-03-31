@@ -22,7 +22,7 @@ SHORTCUTS_DIR = TEMP_DIR / "shortcuts"
 
 # Application metadata
 APP_TITLE = "SAP Automation"
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.2"
 
 # Window dimensions
 WINDOW_WIDTH = 1000

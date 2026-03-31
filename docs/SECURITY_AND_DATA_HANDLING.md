@@ -151,7 +151,7 @@ Additional audit notes:
 - the native Windows event user is populated from the operator SID when available
 - `operator_user` identifies the Windows account running the app
 - `sap_user` identifies the authenticated SAP session user when the event is SAP-scoped
-- `audit_session_id` correlates one connected SAP session
+- `audit_session_id` correlates the connect lifecycle and the attached SAP session that follows it
 - `operation_id` correlates one interactive transaction run or one batch execution
 - the JSON payload remains in Windows Event Log event data; Elastic fielded search requires decoding that JSON downstream
 
@@ -164,7 +164,8 @@ The application currently emits these event types:
 | `app_start` | application startup |
 | `app_stop` | application shutdown |
 | `sap_connect_start` | SAP connection attempt started |
-| `sap_connect_end` | SAP connection finished with success, partial, or failure |
+| `sap_connect_end` | SAP connection finished with success or failure |
+| `sap_disconnect` | connected SAP session disconnected |
 | `profile_save` | profile metadata saved |
 | `profile_delete` | profile metadata deleted |
 | `credential_store` | credential saved to Windows Credential Manager |
@@ -174,7 +175,7 @@ The application currently emits these event types:
 | `batch_start` | batch execution started |
 | `batch_end` | batch execution finished |
 | `export_created` | Excel, PDF, batch PDF, or screenshot succeeded or failed |
-| `artifact_delete` | export file deleted |
+| `file_delete` | export file deleted |
 | `history_delete` | history row deleted |
 | `settings_change` | settings saved |
 | `retention_cleanup` | cleanup job completed |

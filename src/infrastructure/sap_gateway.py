@@ -277,6 +277,8 @@ class SapGuiGateway:
         request: RunRequest,
         *,
         audit_session_id: str = "",
+        operation_id: str = "",
+        batch_name: str = "",
         trigger_mode: str = "manual",
         status_callback=None,
     ) -> TransactionRunResult:
@@ -285,6 +287,8 @@ class SapGuiGateway:
                 profile,
                 request,
                 audit_session_id=audit_session_id,
+                operation_id=operation_id,
+                batch_name=batch_name,
                 trigger_mode=trigger_mode,
                 status_callback=status_callback,
             )
@@ -295,6 +299,8 @@ class SapGuiGateway:
         request: RunRequest,
         *,
         audit_session_id: str = "",
+        operation_id: str = "",
+        batch_name: str = "",
         trigger_mode: str = "manual",
         status_callback=None,
     ) -> TransactionRunResult:
@@ -320,7 +326,9 @@ class SapGuiGateway:
                 connection=connection_context,
                 sap_user=resolution.user or profile.username,
                 audit_session_id=audit_session_id,
+                operation_id=operation_id,
                 transaction_code=request.transaction_code,
+                batch_name=batch_name,
                 trigger_mode=trigger_mode,
             )
             excel_path = None

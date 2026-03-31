@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -127,8 +128,9 @@ class FakeCredentialStore:
 
 class FakeSapGateway:
     def __init__(self) -> None:
-        self.requests: list[tuple[str, str, str]] = []
+        self.requests: list[dict[str, str]] = []
         self.connect_calls: list[dict[str, str]] = []
+        self.next_connect_result: ConnectResult | None = None
         self.next_transaction_result = TransactionRunResult(
             transaction_code="SM50", status="success"
         )
@@ -153,6 +155,8 @@ class FakeSapGateway:
         )
         if status_callback:
             status_callback("Connected", "success")
+        if self.next_connect_result is not None:
+            return self.next_connect_result
         return ConnectResult(
             success=True,
             message="Connected",
@@ -162,7 +166,12 @@ class FakeSapGateway:
                 current_user=profile.username,
                 active_profile_id=profile.id,
                 active_profile_name=profile.name,
-                active_connection=None,
+                active_connection=SapConnection(
+                    id=profile.connection_id,
+                    name=profile.connection_name,
+                    sid=profile.sid,
+                    server=profile.server,
+                ),
                 audit_session_id=audit_session_id,
             ),
         )
@@ -173,10 +182,21 @@ class FakeSapGateway:
         request: RunRequest,
         *,
         audit_session_id: str = "",
+        operation_id: str = "",
+        batch_name: str = "",
         trigger_mode: str = "manual",
         status_callback: StatusCallback | None = None,
     ) -> TransactionRunResult:
-        self.requests.append((profile.id, request.transaction_code, trigger_mode))
+        self.requests.append(
+            {
+                "profile_id": profile.id,
+                "transaction_code": request.transaction_code,
+                "audit_session_id": audit_session_id,
+                "operation_id": operation_id,
+                "batch_name": batch_name,
+                "trigger_mode": trigger_mode,
+            }
+        )
         if status_callback:
             status_callback(f"Running {request.transaction_code}", "info")
         return replace(self.next_transaction_result, transaction_code=request.transaction_code)
@@ -235,12 +255,25 @@ class FakeSchedulerGateway:
 class FakeAuditSink:
     def __init__(self) -> None:
         self.events: list[tuple[str, str, dict[str, Any]]] = []
+        self._scope_stack: list[dict[str, Any]] = [{}]
 
     def initialize(self, settings: Settings) -> HealthStatus:
         return HealthStatus(True, "audit", "")
 
     def record(self, action: str, result: str, **payload: Any) -> None:
-        self.events.append((action, result, payload))
+        merged = dict(self._scope_stack[-1])
+        merged.update(payload)
+        self.events.append((action, result, merged))
+
+    @contextmanager
+    def scope(self, **payload: Any):
+        merged = dict(self._scope_stack[-1])
+        merged.update(payload)
+        self._scope_stack.append(merged)
+        try:
+            yield merged
+        finally:
+            self._scope_stack.pop()
 
 
 @dataclass
@@ -480,3 +513,166 @@ def test_run_transaction_records_history_entry(
 
     assert result.transaction_code == "SM50"
     assert harness.history.entries[0].transaction == "SM50"
+
+
+def test_connect_profile_existing_session_audits_lifecycle(profile: Profile) -> None:
+    existing_profile = replace(profile, login_strategy="existing_session")
+    harness = build_facade(profiles=[existing_profile], batches=[])
+
+    context = harness.facade.connect_profile(existing_profile.id)
+
+    assert context.sap_connected is True
+    assert [event[:2] for event in harness.audit.events] == [
+        ("sap_connect_start", "started"),
+        ("sap_connect_end", "success"),
+    ]
+    start_payload = harness.audit.events[0][2]
+    end_payload = harness.audit.events[1][2]
+    assert start_payload["audit_session_id"] == end_payload["audit_session_id"]
+    assert start_payload["system_name"] == existing_profile.connection_name
+    assert end_payload["sap_user"] == existing_profile.username
+
+
+def test_connect_profile_failure_audits_end_with_same_session(profile: Profile) -> None:
+    existing_profile = replace(profile, login_strategy="existing_session")
+    harness = build_facade(profiles=[existing_profile], batches=[])
+    harness.sap.next_connect_result = ConnectResult(
+        success=False,
+        message="No logged-in SAP session found.",
+        tone="warning",
+    )
+
+    with pytest.raises(RuntimeError, match="No logged-in SAP session found"):
+        harness.facade.connect_profile(existing_profile.id)
+
+    assert [event[:2] for event in harness.audit.events] == [
+        ("sap_connect_start", "started"),
+        ("sap_connect_end", "failure"),
+    ]
+    start_payload = harness.audit.events[0][2]
+    end_payload = harness.audit.events[1][2]
+    assert start_payload["audit_session_id"] == end_payload["audit_session_id"]
+    assert end_payload["details"]["message"] == "No logged-in SAP session found."
+
+
+def test_disconnect_audits_connected_session(profile: Profile) -> None:
+    runtime = RuntimeSession()
+    runtime.set_context(
+        ExecutionContext(
+            sap_connected=True,
+            current_user=profile.username,
+            active_profile_id=profile.id,
+            active_profile_name=profile.name,
+            active_connection=SapConnection(
+                id=profile.connection_id,
+                name=profile.connection_name,
+                sid=profile.sid,
+                server=profile.server,
+            ),
+            audit_session_id="audit-1",
+        )
+    )
+    harness = build_facade(profiles=[profile], batches=[], runtime=runtime)
+
+    context = harness.facade.disconnect()
+
+    assert context.sap_connected is False
+    assert harness.audit.events[-1][:2] == ("sap_disconnect", "success")
+    assert harness.audit.events[-1][2]["audit_session_id"] == "audit-1"
+    assert harness.audit.events[-1][2]["system_name"] == profile.connection_name
+    assert harness.audit.events[-1][2]["sap_user"] == profile.username
+
+
+def test_disconnect_without_active_session_skips_audit(harness: FacadeHarness) -> None:
+    context = harness.facade.disconnect()
+
+    assert context.sap_connected is False
+    assert harness.audit.events == []
+
+
+def test_run_transaction_passes_operation_id_to_gateway(
+    harness: FacadeHarness,
+    profile: Profile,
+) -> None:
+    harness.runtime.set_context(
+        ExecutionContext(
+            sap_connected=True,
+            current_user=profile.username,
+            active_profile_id=profile.id,
+            active_profile_name=profile.name,
+            active_connection=None,
+            audit_session_id="audit-1",
+        )
+    )
+
+    harness.facade.run_transaction(RunRequest(transaction_code="SM50"))
+
+    assert harness.sap.requests[-1]["audit_session_id"] == "audit-1"
+    assert harness.sap.requests[-1]["operation_id"] != ""
+    assert harness.sap.requests[-1]["batch_name"] == ""
+    assert harness.sap.requests[-1]["trigger_mode"] == "manual"
+
+
+def test_run_batch_now_reuses_connected_session_and_batch_operation_id(
+    harness: FacadeHarness,
+    profile: Profile,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    harness.runtime.set_context(
+        ExecutionContext(
+            sap_connected=True,
+            current_user=profile.username,
+            active_profile_id=profile.id,
+            active_profile_name=profile.name,
+            active_connection=SapConnection(
+                id=profile.connection_id,
+                name=profile.connection_name,
+                sid=profile.sid,
+                server=profile.server,
+            ),
+            audit_session_id="audit-1",
+        )
+    )
+    monkeypatch.setattr(
+        "src.application.services.create_batch_report",
+        lambda batch_result: Path("C:/Temp/batch.pdf"),
+    )
+
+    result = harness.facade.run_batch_now("batch-1")
+
+    assert result.status == "success"
+    assert {item["audit_session_id"] for item in harness.sap.requests} == {"audit-1"}
+    operation_ids = {item["operation_id"] for item in harness.sap.requests}
+    assert len(operation_ids) == 1
+    assert "" not in operation_ids
+    assert {item["batch_name"] for item in harness.sap.requests} == {"Morning"}
+    assert harness.audit.events[0][:2] == ("batch_start", "started")
+    assert harness.audit.events[-1][:2] == ("batch_end", "success")
+    assert harness.audit.events[0][2]["audit_session_id"] == "audit-1"
+    assert harness.audit.events[-1][2]["audit_session_id"] == "audit-1"
+    assert harness.audit.events[0][2]["operation_id"] == next(iter(operation_ids))
+
+
+def test_run_scheduled_batch_uses_single_batch_correlation(
+    harness: FacadeHarness,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "src.application.services.create_batch_report",
+        lambda batch_result: Path("C:/Temp/batch.pdf"),
+    )
+
+    result = harness.facade.run_scheduled_batch("batch-1")
+
+    assert result.status == "success"
+    session_ids = {item["audit_session_id"] for item in harness.sap.requests}
+    operation_ids = {item["operation_id"] for item in harness.sap.requests}
+    assert len(session_ids) == 1
+    assert len(operation_ids) == 1
+    assert "" not in session_ids
+    assert "" not in operation_ids
+    assert {item["trigger_mode"] for item in harness.sap.requests} == {"scheduled"}
+    assert harness.audit.events[0][:2] == ("batch_start", "started")
+    assert harness.audit.events[-1][:2] == ("batch_end", "success")
+    assert harness.audit.events[0][2]["audit_session_id"] == next(iter(session_ids))
+    assert harness.audit.events[-1][2]["operation_id"] == next(iter(operation_ids))

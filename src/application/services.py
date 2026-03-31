@@ -84,6 +84,74 @@ def _require_batch(batch_repository: BatchRepository, batch_id: str) -> Batch:
     return batch
 
 
+def _compact_payload(**payload: object) -> dict[str, object]:
+    compact: dict[str, object] = {}
+    for key, value in payload.items():
+        if value is None:
+            continue
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                continue
+        elif isinstance(value, (list, tuple, set, dict)) and not value:
+            continue
+        compact[key] = value
+    return compact
+
+
+def _profile_audit_payload(
+    profile: Profile,
+    *,
+    sap_user: str | None = None,
+    audit_session_id: str = "",
+    operation_id: str = "",
+    batch_name: str = "",
+    trigger_mode: str = "",
+) -> dict[str, object]:
+    return _compact_payload(
+        sap_user=profile.username if sap_user is None else sap_user,
+        system_name=profile.connection_name,
+        system_sid=profile.sid,
+        system_host=profile.server,
+        connection_id=profile.connection_id,
+        audit_session_id=audit_session_id,
+        operation_id=operation_id,
+        batch_name=batch_name,
+        trigger_mode=trigger_mode,
+    )
+
+
+def _execution_audit_payload(
+    execution: ExecutionContext,
+    *,
+    fallback_profile: Profile | None = None,
+    operation_id: str = "",
+    batch_name: str = "",
+    trigger_mode: str = "",
+) -> dict[str, object]:
+    connection = execution.active_connection
+    fallback_connection_name = fallback_profile.connection_name if fallback_profile else ""
+    fallback_sid = fallback_profile.sid if fallback_profile else ""
+    fallback_host = fallback_profile.server if fallback_profile else ""
+    fallback_connection_id = fallback_profile.connection_id if fallback_profile else ""
+    fallback_user = fallback_profile.username if fallback_profile else ""
+    return _compact_payload(
+        sap_user=execution.current_user or fallback_user,
+        system_name=connection.name if connection else fallback_connection_name,
+        system_sid=connection.sid if connection else fallback_sid,
+        system_host=connection.server if connection else fallback_host,
+        connection_id=connection.id if connection else fallback_connection_id,
+        audit_session_id=execution.audit_session_id,
+        operation_id=operation_id,
+        batch_name=batch_name,
+        trigger_mode=trigger_mode,
+    )
+
+
+def _audit_result_for_batch(status: str) -> str:
+    return "failure" if status == "failed" else status
+
+
 class WorkspaceService:
     """Workspace read models plus file and history management."""
 
@@ -251,19 +319,45 @@ class ProfileService:
         elif profile.login_strategy != LOGIN_STRATEGY_EXISTING_SESSION:
             raise ValueError("Unsupported login strategy.")
 
+        audit_session_id = str(uuid4())
+        connect_payload = _profile_audit_payload(profile, audit_session_id=audit_session_id)
         self._runtime.clear()
+        self._audit.record("sap_connect_start", "started", **connect_payload)
         result = self._sap.connect(
             profile,
             password=password,
             status_callback=status_callback,
-            audit_session_id=str(uuid4()),
+            audit_session_id=audit_session_id,
         )
         if not result.success:
+            self._audit.record(
+                "sap_connect_end",
+                "failure",
+                **connect_payload,
+                details={"message": result.message, "tone": result.tone},
+            )
             raise RuntimeError(result.message)
-        return self._runtime.set_context(result.context)
+        context = self._runtime.set_context(result.context)
+        self._audit.record(
+            "sap_connect_end",
+            "success",
+            **_execution_audit_payload(context, fallback_profile=profile),
+        )
+        return context
 
     def disconnect(self) -> ExecutionContext:
-        self._audit.record("sap_disconnect", "success")
+        execution = self._runtime.execution_context
+        if execution.sap_connected:
+            profile = (
+                self._profiles.get_profile(execution.active_profile_id)
+                if execution.active_profile_id
+                else None
+            )
+            self._audit.record(
+                "sap_disconnect",
+                "success",
+                **_execution_audit_payload(execution, fallback_profile=profile),
+            )
         return self._runtime.clear()
 
     def _validate_profile(self, profile: Profile) -> None:
@@ -314,10 +408,12 @@ class TransactionService:
             raise RuntimeError("Connect with a saved profile before running a transaction.")
 
         profile = _require_profile(self._profiles, execution.active_profile_id)
+        operation_id = str(uuid4())
         result = self._sap.run_transaction(
             profile,
             request,
             audit_session_id=execution.audit_session_id,
+            operation_id=operation_id,
             trigger_mode="manual",
             status_callback=status_callback,
         )
@@ -437,82 +533,96 @@ class BatchService:
         status_callback: StatusCallback | None,
     ) -> BatchRunResult:
         profile = _require_profile(self._profiles, batch.profile_id)
+        execution = self._runtime.execution_context
+        use_runtime_context = (
+            trigger_mode == "manual"
+            and execution.sap_connected
+            and execution.active_profile_id == batch.profile_id
+        )
+        audit_session_id = execution.audit_session_id if use_runtime_context else str(uuid4())
+        operation_id = str(uuid4())
+        batch_scope_payload = (
+            _execution_audit_payload(
+                execution,
+                fallback_profile=profile,
+                operation_id=operation_id,
+                batch_name=batch.name,
+                trigger_mode=trigger_mode,
+            )
+            if use_runtime_context
+            else _profile_audit_payload(
+                profile,
+                audit_session_id=audit_session_id,
+                operation_id=operation_id,
+                batch_name=batch.name,
+                trigger_mode=trigger_mode,
+            )
+        )
         start_time = datetime.now()
         item_results: list[BatchTransactionResult] = []
+        with self._audit.scope(**batch_scope_payload):
+            self._audit.record("batch_start", "started")
+            for index, transaction_code in enumerate(batch.transactions, start=1):
+                if status_callback:
+                    status_callback(
+                        f"Running {transaction_code} ({index}/{len(batch.transactions)})...",
+                        "info",
+                    )
 
-        for index, transaction_code in enumerate(batch.transactions, start=1):
-            if status_callback:
-                status_callback(
-                    f"Running {transaction_code} ({index}/{len(batch.transactions)})...",
-                    "info",
-                )
-
-            result = self._sap.run_transaction(
-                profile,
-                RunRequest(
-                    transaction_code=transaction_code,
-                    capture_screenshot=True,
-                    generate_pdf=False,
-                ),
-                audit_session_id=(
-                    self._runtime.execution_context.audit_session_id
-                    if trigger_mode == "manual"
-                    else str(uuid4())
-                ),
-                trigger_mode=trigger_mode,
-                status_callback=status_callback,
-            )
-            item_results.append(
-                BatchTransactionResult(
-                    tcode=transaction_code,
-                    status=result.status,
-                    data=result.data,
-                    screenshot_path=result.screenshot_path,
-                    excel_path=result.excel_path,
-                    error=result.error,
-                    duration_seconds=result.duration_seconds,
-                )
-            )
-            self._history.add_entry(
-                _build_history_entry(
-                    transaction_code=transaction_code,
-                    result=replace(result, pdf_path=None),
+                result = self._sap.run_transaction(
+                    profile,
+                    RunRequest(
+                        transaction_code=transaction_code,
+                        capture_screenshot=True,
+                        generate_pdf=False,
+                    ),
+                    audit_session_id=audit_session_id,
+                    operation_id=operation_id,
                     batch_name=batch.name,
+                    trigger_mode=trigger_mode,
+                    status_callback=status_callback,
                 )
+                item_results.append(
+                    BatchTransactionResult(
+                        tcode=transaction_code,
+                        status=result.status,
+                        data=result.data,
+                        screenshot_path=result.screenshot_path,
+                        excel_path=result.excel_path,
+                        error=result.error,
+                        duration_seconds=result.duration_seconds,
+                    )
+                )
+                self._history.add_entry(
+                    _build_history_entry(
+                        transaction_code=transaction_code,
+                        result=replace(result, pdf_path=None),
+                        batch_name=batch.name,
+                    )
+                )
+
+            status = "success"
+            if item_results and all(item.status == "error" for item in item_results):
+                status = "failed"
+            elif any(item.status == "error" for item in item_results):
+                status = "partial"
+
+            batch_result = BatchRunResult(
+                batch_name=batch.name,
+                start_time=start_time,
+                end_time=datetime.now(),
+                status=status,
+                transaction_results=tuple(item_results),
             )
-
-        status = "success"
-        if item_results and all(item.status == "error" for item in item_results):
-            status = "failed"
-        elif any(item.status == "error" for item in item_results):
-            status = "partial"
-
-        batch_result = BatchRunResult(
-            batch_name=batch.name,
-            start_time=start_time,
-            end_time=datetime.now(),
-            status=status,
-            transaction_results=tuple(item_results),
-        )
-        pdf_path = None
-        if item_results:
-            try:
-                pdf_path = create_batch_report(batch_result)
-            except Exception as exc:
-                self._audit.record(
-                    "batch_report_create",
-                    "failure",
-                    batch_name=batch.name,
-                    details={"error": str(exc)[:240]},
-                )
-        batch_result = replace(batch_result, pdf_path=pdf_path)
-        self._audit.record(
-            "batch_end",
-            "failure" if status == "failed" else status,
-            batch_name=batch.name,
-            trigger_mode=trigger_mode,
-        )
-        return batch_result
+            pdf_path = None
+            if item_results:
+                try:
+                    pdf_path = create_batch_report(batch_result)
+                except Exception:
+                    pdf_path = None
+            batch_result = replace(batch_result, pdf_path=pdf_path)
+            self._audit.record("batch_end", _audit_result_for_batch(status))
+            return batch_result
 
     def _scheduled_batch_callback(self, batch_id: str) -> Callable[[], None]:
         def callback() -> None:

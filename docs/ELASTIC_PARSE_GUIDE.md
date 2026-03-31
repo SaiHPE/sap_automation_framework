@@ -47,8 +47,11 @@ The native Windows operator user should also appear separately under `winlog.use
 3. Confirm Elastic documents contain decoded `sap_audit.*` fields after the processor is applied.
 4. Verify the following queries return the expected events:
    - `winlog.provider_name:"SAP Automation" and winlog.user.name:"<operator>"`
+   - `sap_audit.action:"sap_connect_end" and sap_audit.audit_session_id:"<session-id>"`
+   - `sap_audit.action:"sap_disconnect" and sap_audit.audit_session_id:"<session-id>"`
    - `sap_audit.sap_user:"DDIC"`
    - `sap_audit.system_name:"GRS SBX"`
    - `sap_audit.audit_session_id:"<session-id>"`
    - `sap_audit.operation_id:"<operation-id>"`
-5. Verify failed connect/export paths still carry operator and correlation fields.
+   - `sap_audit.action:"batch_end" and sap_audit.operation_id:"<operation-id>"`
+5. Verify failed connect and export paths still carry operator and correlation fields.

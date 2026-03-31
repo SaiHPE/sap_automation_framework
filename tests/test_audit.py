@@ -1,3 +1,7 @@
+import json
+
+import pytest
+
 import src.utils.audit as audit
 
 
@@ -41,3 +45,34 @@ def test_audit_scope_merges_and_resets_context() -> None:
         assert "batch_name" not in audit.get_current_audit_context()
 
     assert audit.get_current_audit_context() == {}
+
+
+def test_audit_event_inherits_nested_scope_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_info(message: str, payload_json: str) -> None:
+        assert message == "AUDIT %s"
+        captured["payload"] = json.loads(payload_json)
+
+    monkeypatch.setattr(audit.logger, "info", fake_info)
+
+    with audit.audit_scope(
+        audit.AuditContext(
+            sap_user="DDIC",
+            system_name="GRS SBX",
+            audit_session_id="session-1",
+            operation_id="batch-1",
+            batch_name="Morning",
+            trigger_mode="scheduled",
+        )
+    ):
+        audit.audit_event("export_created", "success", artifact_type="pdf_batch")
+
+    payload = captured["payload"]
+    assert payload["sap_user"] == "DDIC"
+    assert payload["system_name"] == "GRS SBX"
+    assert payload["audit_session_id"] == "session-1"
+    assert payload["operation_id"] == "batch-1"
+    assert payload["batch_name"] == "Morning"
+    assert payload["trigger_mode"] == "scheduled"
+    assert payload["artifact_type"] == "pdf_batch"

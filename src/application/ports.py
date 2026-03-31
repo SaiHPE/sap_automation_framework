@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -75,6 +76,8 @@ class SapGateway(Protocol):
         request: RunRequest,
         *,
         audit_session_id: str = "",
+        operation_id: str = "",
+        batch_name: str = "",
         trigger_mode: str = "manual",
         status_callback: StatusCallback | None = None,
     ) -> TransactionRunResult: ...
@@ -101,3 +104,4 @@ class SchedulerGateway(Protocol):
 class AuditSink(Protocol):
     def initialize(self, settings: Settings) -> HealthStatus: ...
     def record(self, action: str, result: str, **payload: Any) -> None: ...
+    def scope(self, **payload: Any) -> AbstractContextManager[dict[str, Any]]: ...

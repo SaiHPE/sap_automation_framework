@@ -1,9 +1,10 @@
 """Audit sink adapter over the existing Windows Event Log helpers."""
 
+from contextlib import AbstractContextManager
 from typing import Any
 
 from src.domain.models import HealthStatus, Settings
-from src.utils.audit import audit_event, initialize_audit
+from src.utils.audit import audit_event, audit_scope, initialize_audit
 
 
 class WindowsAuditSink:
@@ -15,3 +16,6 @@ class WindowsAuditSink:
 
     def record(self, action: str, result: str, **payload: Any) -> None:
         audit_event(action, result, **payload)
+
+    def scope(self, **payload: Any) -> AbstractContextManager[dict[str, Any]]:
+        return audit_scope(**payload)

@@ -42,6 +42,7 @@ class DB02Transaction:
             Path to the exported Excel file
         """
         time.sleep(3)
+        DB02Transaction._ensure_scriptable_mode(session)
 
         if not DB02Transaction._is_databases_view_active(session):
             DB02Transaction._navigate_to_databases_view(session)
@@ -62,8 +63,42 @@ class DB02Transaction:
             return default
 
     @staticmethod
+    def _safe_find_by_id(session, element_id: str):
+        for method_name in ("FindById", "findById"):
+            method = DB02Transaction._safe_getattr(session, method_name)
+            if not callable(method):
+                continue
+            try:
+                return method(element_id)
+            except Exception:
+                continue
+        return None
+
+    @staticmethod
     def _normalize_text(value: str) -> str:
         return " ".join((value or "").strip().split()).casefold()
+
+    @staticmethod
+    def _has_html_viewer(session) -> bool:
+        for element in DB02Transaction._walk_elements(session, max_nodes=160):
+            element_type = str(DB02Transaction._safe_getattr(element, "Type", "") or "")
+            subtype = str(DB02Transaction._safe_getattr(element, "SubType", "") or "")
+            if (
+                element_type == "GuiShell"
+                and DB02Transaction._normalize_text(subtype) == "htmlviewer"
+            ):
+                return True
+        return False
+
+    @staticmethod
+    def _ensure_scriptable_mode(session):
+        if not DB02Transaction._has_html_viewer(session):
+            return
+
+        raise RuntimeError(
+            "DB02 is rendered inside an SAP HTMLViewer on this system. "
+            "SAP GUI scripting cannot access the inner Space > Databases controls here."
+        )
 
     @staticmethod
     def _iter_children(element):
@@ -86,7 +121,7 @@ class DB02Transaction:
 
     @staticmethod
     def _walk_elements(root, max_nodes: int = 800):
-        queue = deque([root])
+        queue = deque(DB02Transaction._seed_roots(root))
         seen = set()
         visited = 0
 
@@ -104,6 +139,27 @@ class DB02Transaction:
 
             for child in DB02Transaction._iter_children(element):
                 queue.append(child)
+
+    @staticmethod
+    def _seed_roots(root) -> list:
+        seeds = [root]
+
+        finder = DB02Transaction._safe_getattr(root, "findById")
+        if not callable(finder):
+            finder = DB02Transaction._safe_getattr(root, "FindById")
+
+        if not callable(finder):
+            return seeds
+
+        for element_id in ("wnd[0]", "wnd[0]/usr", "wnd[1]", "wnd[1]/usr"):
+            try:
+                element = finder(element_id)
+            except Exception:
+                element = None
+            if element is not None:
+                seeds.append(element)
+
+        return seeds
 
     @staticmethod
     def _element_texts(element) -> list[str]:
@@ -323,6 +379,8 @@ class DB02Transaction:
 
     @staticmethod
     def _navigate_to_databases_view(session):
+        DB02Transaction._ensure_scriptable_mode(session)
+
         if DB02Transaction._is_databases_view_active(session):
             return
 
@@ -351,6 +409,11 @@ class DB02Transaction:
                     return
 
         DB02Transaction._log_control_snapshot(session, "navigate_to_databases_failed")
+        if DB02Transaction._has_html_viewer(session):
+            raise RuntimeError(
+                "DB02 is rendered inside an SAP HTMLViewer on this system, "
+                "so SAP GUI scripting cannot see the inner navigation controls."
+            )
         raise RuntimeError("Could not navigate DB02 to the Space > Databases view")
 
     @staticmethod
@@ -511,6 +574,11 @@ class DB02Transaction:
         grid = DB02Transaction._find_best_grid(session)
         if not grid:
             DB02Transaction._log_control_snapshot(session, "manual_extract_no_grid")
+            if DB02Transaction._has_html_viewer(session):
+                raise RuntimeError(
+                    "Could not find the DB02 Databases result grid because the page is "
+                    "rendered in an SAP HTMLViewer container."
+                )
             raise RuntimeError("Could not find the DB02 Databases result grid")
 
         data = DB02Transaction._extract_grid_data(grid)

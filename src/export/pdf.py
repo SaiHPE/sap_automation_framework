@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-from reportlab.lib import colors
+from reportlab.lib import colors as reportlab_colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, StyleSheet1, getSampleStyleSheet
 from reportlab.lib.units import inch
@@ -23,10 +23,39 @@ from reportlab.platypus import (
 )
 
 from src.domain.models import BatchRunResult
+from src.utils import brand_palette as brand
 from src.utils.audit import audit_event
 from src.utils.constants import EXPORTS_PDF_DIR
 
 logger = logging.getLogger(__name__)
+
+
+def _pdf_color(hex_value: str) -> reportlab_colors.Color:
+    return reportlab_colors.HexColor(hex_value)
+
+
+PDF_TEXT = _pdf_color(brand.MIDNIGHT)
+PDF_MUTED = _pdf_color(brand.CARBON)
+PDF_BORDER = _pdf_color(brand.DARK_CLOUD)
+PDF_HEADER_BG = _pdf_color(brand.HPE_GREEN)
+PDF_HEADER_TEXT = _pdf_color(brand.WHITE)
+PDF_ROW_PRIMARY = _pdf_color(brand.WHITE)
+PDF_ROW_SECONDARY = _pdf_color(brand.LIGHT_CLOUD)
+PDF_SUMMARY_LABEL_BG = _pdf_color(brand.CLOUD)
+PDF_SUMMARY_VALUE_BG = _pdf_color(brand.WHITE)
+PDF_SUCCESS = _pdf_color(brand.HPE_GREEN)
+PDF_ERROR = _pdf_color(brand.PURPLE)
+PDF_TITLE = _pdf_color(brand.HPE_GREEN)
+PDF_SECTION = _pdf_color(brand.BLUE)
+
+
+def _brand_styles() -> StyleSheet1:
+    styles = getSampleStyleSheet()
+    styles["Normal"].textColor = PDF_TEXT
+    styles["Italic"].textColor = PDF_MUTED
+    styles["Heading3"].textColor = PDF_SECTION
+    styles["Heading3"].spaceAfter = 8
+    return styles
 
 
 def _normalize_dataframe(data: pd.DataFrame | list | dict) -> pd.DataFrame:
@@ -103,18 +132,22 @@ def _build_data_table(table_data: list[list[str]], col_widths: list[float]) -> T
     table.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                ("BACKGROUND", (0, 0), (-1, 0), PDF_HEADER_BG),
+                ("TEXTCOLOR", (0, 0), (-1, 0), PDF_HEADER_TEXT),
                 ("ALIGN", (0, 0), (-1, -1), "LEFT"),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                 ("FONTSIZE", (0, 0), (-1, 0), 8),
                 ("FONTSIZE", (0, 1), (-1, -1), 6.5),
                 ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
+                ("TOPPADDING", (0, 0), (-1, 0), 8),
                 ("TOPPADDING", (0, 1), (-1, -1), 4),
                 ("BOTTOMPADDING", (0, 1), (-1, -1), 4),
-                ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [PDF_ROW_PRIMARY, PDF_ROW_SECONDARY]),
+                ("GRID", (0, 0), (-1, -1), 0.5, PDF_BORDER),
+                ("LINEBELOW", (0, 0), (-1, 0), 1, PDF_HEADER_BG),
             ]
         )
     )
@@ -213,11 +246,15 @@ def create_report(
     )
 
     elements: list[Flowable] = []
-    styles = getSampleStyleSheet()
+    styles = _brand_styles()
 
     # Title
     title_style = ParagraphStyle(
-        "CustomTitle", parent=styles["Heading1"], fontSize=18, spaceAfter=20
+        "CustomTitle",
+        parent=styles["Heading1"],
+        fontSize=18,
+        spaceAfter=20,
+        textColor=PDF_TITLE,
     )
     elements.append(Paragraph(title, title_style))
 
@@ -289,7 +326,7 @@ def create_batch_report(batch_result: BatchRunResult) -> Path:
     )
 
     elements: list[Flowable] = []
-    styles = getSampleStyleSheet()
+    styles = _brand_styles()
     available_width = landscape(A4)[0] - doc.leftMargin - doc.rightMargin
 
     title_style = ParagraphStyle(
@@ -297,7 +334,7 @@ def create_batch_report(batch_result: BatchRunResult) -> Path:
         parent=styles["Heading1"],
         fontSize=20,
         spaceAfter=20,
-        textColor=colors.darkblue,
+        textColor=PDF_TITLE,
     )
 
     section_style = ParagraphStyle(
@@ -306,7 +343,7 @@ def create_batch_report(batch_result: BatchRunResult) -> Path:
         fontSize=14,
         spaceAfter=10,
         spaceBefore=20,
-        textColor=colors.darkblue,
+        textColor=PDF_SECTION,
     )
 
     # Cover page
@@ -330,10 +367,13 @@ def create_batch_report(batch_result: BatchRunResult) -> Path:
     summary_table.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (0, -1), colors.lightgrey),
+                ("BACKGROUND", (0, 0), (0, -1), PDF_SUMMARY_LABEL_BG),
+                ("BACKGROUND", (1, 0), (1, -1), PDF_SUMMARY_VALUE_BG),
+                ("TEXTCOLOR", (0, 0), (-1, -1), PDF_TEXT),
                 ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
                 ("ALIGN", (0, 0), (-1, -1), "LEFT"),
-                ("GRID", (0, 0), (-1, -1), 1, colors.grey),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("GRID", (0, 0), (-1, -1), 1, PDF_BORDER),
                 ("PADDING", (0, 0), (-1, -1), 8),
             ]
         )
@@ -344,7 +384,7 @@ def create_batch_report(batch_result: BatchRunResult) -> Path:
     # Per-transaction sections
     for tx_result in batch_result.transaction_results:
         # Transaction header
-        status_color = colors.green if tx_result.status == "success" else colors.red
+        status_color = PDF_SUCCESS if tx_result.status == "success" else PDF_ERROR
         elements.append(
             Paragraph(
                 f"Transaction: {tx_result.tcode} - "
@@ -356,7 +396,10 @@ def create_batch_report(batch_result: BatchRunResult) -> Path:
         # Error message if failed
         if tx_result.error:
             elements.append(
-                Paragraph(f"<font color='red'>Error: {tx_result.error}</font>", styles["Normal"])
+                Paragraph(
+                    f"<font color='{PDF_ERROR.hexval()}'>Error: {tx_result.error}</font>",
+                    styles["Normal"],
+                )
             )
             elements.append(Spacer(1, 10))
 

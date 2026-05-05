@@ -8,11 +8,59 @@ from pathlib import Path
 from typing import Optional, Union
 
 import pandas as pd
+from openpyxl import load_workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 
+from src.utils import brand_palette as brand
 from src.utils.audit import audit_event
 from src.utils.constants import EXPORTS_EXCEL_DIR
 
 logger = logging.getLogger(__name__)
+
+
+def _excel_hex(hex_value: str) -> str:
+    return hex_value.replace("#", "")
+
+
+def _style_workbook(path: Path, sheet_name: str) -> None:
+    workbook = load_workbook(path)
+    sheet = workbook[sheet_name]
+
+    header_fill = PatternFill("solid", fgColor=_excel_hex(brand.HPE_GREEN))
+    alt_fill = PatternFill("solid", fgColor=_excel_hex(brand.LIGHT_CLOUD))
+    border_side = Side(style="thin", color=_excel_hex(brand.DARK_CLOUD))
+    cell_border = Border(
+        left=border_side,
+        right=border_side,
+        top=border_side,
+        bottom=border_side,
+    )
+    header_font = Font(color=_excel_hex(brand.WHITE), bold=True)
+    body_font = Font(color=_excel_hex(brand.MIDNIGHT))
+    wrapped = Alignment(vertical="top", wrap_text=True)
+
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+
+    for row_index, row in enumerate(sheet.iter_rows(), start=1):
+        for cell in row:
+            cell.border = cell_border
+            cell.alignment = wrapped
+            if row_index == 1:
+                cell.fill = header_fill
+                cell.font = header_font
+            else:
+                cell.font = body_font
+                if row_index % 2 == 0:
+                    cell.fill = alt_fill
+
+    for column in sheet.columns:
+        letter = get_column_letter(column[0].column)
+        max_length = max((len(str(cell.value or "")) for cell in column), default=0)
+        sheet.column_dimensions[letter].width = min(max(max_length + 2, 12), 40)
+
+    workbook.save(path)
 
 
 def export_to_excel(
@@ -55,6 +103,7 @@ def export_to_excel(
     # Export
     try:
         df.to_excel(output_path, sheet_name=sheet_name, index=False)
+        _style_workbook(output_path, sheet_name)
     except Exception as ex:
         audit_event(
             "export_created",

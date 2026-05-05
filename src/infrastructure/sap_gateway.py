@@ -345,8 +345,29 @@ class SapGuiGateway:
                         f"Running {request.transaction_code} in SAP...",
                         "info",
                     )
-                    resolution.session.StartTransaction(request.transaction_code)
-                    time.sleep(1.5)
+                    current_transaction = ""
+                    try:
+                        current_transaction = (
+                            getattr(getattr(resolution.session, "Info", None), "Transaction", "")
+                            or ""
+                        ).strip().upper()
+                    except Exception:
+                        current_transaction = ""
+
+                    reuse_existing_db02 = (
+                        request.transaction_code == "DB02" and current_transaction == "DB02"
+                    )
+
+                    if reuse_existing_db02:
+                        _notify(
+                            status_callback,
+                            "Using the currently open DB02 screen instead of restarting DB02...",
+                            "info",
+                        )
+                    else:
+                        resolution.session.StartTransaction(request.transaction_code)
+                        time.sleep(1.5)
+
                     excel_path = run_transaction(request.transaction_code, resolution.session)
                     if excel_path and Path(excel_path).exists():
                         try:
